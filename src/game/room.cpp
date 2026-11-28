@@ -18,6 +18,7 @@ const char* phaseName(Phase phase) {
     case Phase::WyrReveal: return "wyr_reveal";
     case Phase::AttChoose: return "att_choose";
     case Phase::AttPick: return "att_pick";
+    case Phase::AttJudge: return "att_judge";
     case Phase::AttReveal: return "att_reveal";
     case Phase::Awards: return "awards";
     case Phase::Paused: return "paused";
@@ -47,6 +48,7 @@ std::optional<std::int64_t> phaseDuration(Phase phase) {
     case Phase::WyrChoose: return kChooseMs;
     case Phase::AttChoose: return kAttChooseMs;
     case Phase::AttPick: return kAttPickMs;
+    case Phase::AttJudge: return kAttJudgeMs;
     default: return std::nullopt;
   }
 }
@@ -309,6 +311,9 @@ void Room::advance(std::int64_t nowMs) {
       startAttPick(nowMs);
       break;
     case Phase::AttPick:
+      finishAttAnswers(nowMs);
+      break;
+    case Phase::AttJudge:
       finishAttRound(nowMs);
       break;
     case Phase::AttReveal:
@@ -362,9 +367,9 @@ void Room::beginRound(std::int64_t nowMs) {
   enterPhase(firstPhaseOf(game_), nowMs);
 }
 
-void Room::enterPhase(Phase phase, std::int64_t nowMs) {
+void Room::enterPhase(Phase phase, std::int64_t nowMs, std::optional<std::int64_t> duration) {
   phase_ = phase;
-  std::optional<std::int64_t> duration = phaseDuration(phase);
+  if (!duration) duration = phaseDuration(phase);
   if (duration) {
     deadlineMs_ = nowMs + *duration;
   } else {
@@ -459,6 +464,7 @@ std::vector<Event> Room::displaySnapshot() const {
       break;
     case Phase::AttChoose:
     case Phase::AttPick:
+    case Phase::AttJudge:
     case Phase::AttReveal:
       attSnapshot(events);
       break;

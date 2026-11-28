@@ -95,6 +95,7 @@ add_executable(feast_tests
   tests/test_att.cpp
   tests/test_awards.cpp
   tests/test_avatar.cpp
+  tests/test_att_open.cpp
 )
 target_link_libraries(feast_tests PRIVATE feast_protocol)
 add_test(NAME feast_tests COMMAND feast_tests)

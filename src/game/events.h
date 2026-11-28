@@ -24,6 +24,7 @@ enum class Phase {
   WyrReveal,
   AttChoose,
   AttPick,
+  AttJudge,
   AttReveal,
   Awards,
   Paused,
@@ -164,6 +165,7 @@ struct AttSubjectEvent {
 struct AttPreviewEvent {
   std::string question;
   std::vector<std::string> options;  // 4, for A to D
+  std::string openQuestion;          // the open-ended alternative
   int skipsLeft = 0;
 };
 
@@ -171,7 +173,27 @@ struct AttPreviewEvent {
 struct AttQuestionEvent {
   std::string subjectId;
   std::string question;
-  std::vector<std::string> options;
+  bool open = false;                 // open-ended: no options
+  std::vector<std::string> options;  // 4 for multiple choice, empty when open
+};
+
+// One open-ended answer or guess. text nullopt = Pass. mark is set at the
+// reveal: "nailed", "close" or "nope" (nullopt for a pass).
+struct AttGuess {
+  std::string playerId;
+  std::optional<std::string> text;
+  std::optional<std::string> mark;
+};
+
+// ATT_JUDGE: the guesses for the subject to mark. Always sent to the subject
+// only, shuffled and without names.
+struct AttJudgeItem {
+  std::string id;  // "g1", "g2", ... in the shuffled order
+  std::string text;
+};
+struct AttJudgeEvent {
+  std::string answer;  // the subject's own answer, as a reminder
+  std::vector<AttJudgeItem> guesses;
 };
 
 // One player's prediction. option nullopt = Pass.
@@ -183,9 +205,14 @@ struct AttPrediction {
 // ATT_RESULT
 struct AttResultEvent {
   std::string subjectId;
+  bool open = false;
+  // Multiple choice
   std::optional<char> answer;  // nullopt if the subject didn't answer
   std::vector<AttPrediction> predictions;  // Join order; players who didn't pick left out.
   bool perfect = false;
+  // Open-ended
+  std::optional<std::string> answerText;  // nullopt if the subject didn't answer
+  std::vector<AttGuess> guesses;          // Join order; players who didn't write left out.
   std::vector<PointsDelta> points;
 };
 
@@ -203,7 +230,7 @@ struct AwardEvent {
 using Event = std::variant<RoomStateEvent, MatchStartedEvent, PhaseEvent, MatchOverEvent,
                            YourWordEvent, SubmittedEvent, VoteResultEvent, RoundResultEvent,
                            WyrPromptEvent, WyrResultEvent, AttSubjectEvent, AttPreviewEvent,
-                           AttQuestionEvent, AttResultEvent, AwardEvent>;
+                           AttQuestionEvent, AttResultEvent, AwardEvent, AttJudgeEvent>;
 
 struct Outgoing {
   std::string toPlayerId;  // Empty means everyone in the room.

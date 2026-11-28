@@ -45,6 +45,8 @@ constexpr std::int64_t kGuessMs = 30'000;
 constexpr std::int64_t kChooseMs = 30'000;
 constexpr std::int64_t kAttChooseMs = 20'000;  // subject picks a question
 constexpr std::int64_t kAttPickMs = 45'000;    // subject answers, others predict
+constexpr std::int64_t kAttWriteMs = 60'000;   // open-ended: everyone types
+constexpr std::int64_t kAttJudgeMs = 60'000;   // open-ended: the subject marks guesses
 // rules.md: how long a disconnected impostor has to come back before the
 // round is void, how long the vote keeps waiting for anyone who left, and how
 // long a disconnected host keeps host.
@@ -74,8 +76,13 @@ struct WyrRoundState {
 struct AttRoundState {
   std::string subjectId;
   std::size_t questionIndex = 0;  // into attQuestions()
+  std::size_t openIndex = 0;      // into attOpenQuestions()
   int skipsLeft = 0;
-  std::vector<AttPrediction> picks;  // In the order picked; the subject's is their answer.
+  bool open = false;              // the subject chose the open-ended question
+  std::vector<AttPrediction> picks;  // Multiple choice, in order; the subject's is their answer.
+  std::vector<AttGuess> writes;      // Open-ended, in order; the subject's is their answer.
+  std::vector<std::pair<std::string, std::string>> judgeIds;  // "g1" -> playerId, shuffled
+  std::optional<AttJudgeEvent> judge;
   std::optional<AttQuestionEvent> question;  // Set once the subject has chosen.
   std::optional<AttResultEvent> result;
 };
@@ -121,10 +128,18 @@ class Room {
   std::string submitChoice(const std::string& playerId, const std::string& choice,
                            std::int64_t nowMs);
   // ATT_SKIP / ATT_CONTINUE (the subject, while choosing a question).
+  // open: play the open-ended question instead of the multiple-choice one.
   std::string attSkip(const std::string& playerId, std::int64_t nowMs);
-  std::string attContinue(const std::string& playerId, std::int64_t nowMs);
-  // ATT_PICK. option 'A'..'D', or nullopt to Pass (not allowed for the subject).
+  std::string attContinue(const std::string& playerId, bool open, std::int64_t nowMs);
+  // ATT_PICK (multiple choice). option 'A'..'D', or nullopt to Pass (not for the subject).
   std::string attPick(const std::string& playerId, std::optional<char> option,
+                      std::int64_t nowMs);
+  // ATT_WRITE (open-ended). Empty after trimming = Pass (not for the subject).
+  std::string attWrite(const std::string& playerId, const std::string& rawText,
+                       std::int64_t nowMs);
+  // ATT_MARK (the subject, judging). (guess id, mark) pairs; missing ids count as "nope".
+  std::string attMark(const std::string& playerId,
+                      const std::vector<std::pair<std::string, std::string>>& marks,
                       std::int64_t nowMs);
 
   // Ends the current phase if its deadline has passed.
@@ -162,7 +177,9 @@ class Room {
   void advance(std::int64_t nowMs);
   void startRound(Game game, int round, std::int64_t nowMs);
   void beginRound(std::int64_t nowMs);
-  void enterPhase(Phase phase, std::int64_t nowMs);
+  // duration overrides the phase's usual deadline (e.g. open-ended answers).
+  void enterPhase(Phase phase, std::int64_t nowMs,
+                  std::optional<std::int64_t> duration = std::nullopt);
   void finishMatch();
   void returnToLobby();
 
@@ -189,7 +206,10 @@ class Room {
   bool setupAttRound();
   bool nextSubjectAvailable() const;
   void startAttPick(std::int64_t nowMs);
+  void finishAttAnswers(std::int64_t nowMs);
+  void startAttJudge(std::int64_t nowMs);
   void finishAttRound(std::int64_t nowMs);
+  std::size_t pickAttOpenQuestion();
   void attOnDisconnect(std::int64_t nowMs);
   void attCatchUp(const std::string& playerId);
   void attSnapshot(std::vector<Event>& events) const;
@@ -231,6 +251,7 @@ class Room {
   int attTotalRounds_ = 0;                  // Players in the room when the match started.
   std::vector<std::string> pastSubjects_;   // This match.
   std::set<std::size_t> usedAttQuestions_;  // This room; cleared when all are used.
+  std::set<std::size_t> usedAttOpen_;       // Same, for the open-ended questions.
   MatchStats stats_;                        // This match, for the awards.
   std::vector<Award> awards_;               // Awards to reveal at the end of the match.
   std::size_t awardIndex_ = 0;              // The one on screen during Phase::Awards.

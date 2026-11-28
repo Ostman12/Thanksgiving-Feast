@@ -145,4 +145,31 @@ const std::vector<AttQuestion>& attQuestions() {
   return questions;
 }
 
+// Around the Table, open-ended: generated from docs/around-the-table-questions.md.
+const std::vector<const char*>& attOpenQuestions() {
+  static const std::vector<const char*> questions = {
+      "What's your ideal way to spend a completely free afternoon?",
+      "What's something you could talk about for hours without getting bored?",
+      "What's one thing you always make time for, no matter how busy you are?",
+      "What kind of place makes you feel most comfortable?",
+      "What's something you always put off doing?",
+      "You get $500 that you have to spend in 24 hours. What do you buy?",
+      "You can master one skill overnight. Which one?",
+      "You can live in another country for a year. Where do you go?",
+      "You can invite any three people, living or historical, to dinner. Who?",
+      "You get a free plane ticket anywhere in the world. Where are you going?",
+      "What was your favorite thing to do as a kid?",
+      "What food immediately reminds you of home?",
+      "What's a hobby you used to have but haven't touched in years?",
+      "What was your dream job when you were younger?",
+      "Which fictional character did you look up to as a kid?",
+      "What's a place from your childhood you'd love to visit again?",
+      "What's a popular movie or game you don't get the hype about?",
+      "What's an oddly specific thing that annoys you?",
+      "If the group started a business together, what would you do in it?",
+      "You could spend a whole day doing anything. What would you do?",
+  };
+  return questions;
+}
+
 }  // namespace feast

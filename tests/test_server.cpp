@@ -434,7 +434,7 @@ TEST(server_att_over_json) {
   json kept = ofType(to(skip, subject), "ATT_PREVIEW").at(0)["payload"];
   CHECK_EQ(kept["skipsLeft"], 1);
 
-  Actions go = l.m.handleMessage(subject, msg("ATT_CONTINUE"), T0);
+  Actions go = l.m.handleMessage(subject, msg("ATT_CONTINUE", {{"kind", "mc"}}), T0);
   std::vector<json> q = ofType(to(go, 9), "ATT_QUESTION");
   CHECK_EQ(q.size(), std::size_t(1));
   if (q.empty()) return;

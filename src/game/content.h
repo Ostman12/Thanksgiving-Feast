@@ -28,4 +28,7 @@ struct AttQuestion {
 
 const std::vector<AttQuestion>& attQuestions();
 
+// Around the Table, open-ended ("The Group Knows You"): no options.
+const std::vector<const char*>& attOpenQuestions();
+
 }  // namespace feast

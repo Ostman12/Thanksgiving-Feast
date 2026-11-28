@@ -165,7 +165,7 @@ TEST(att_skipped_questions_never_reach_anyone_else) {
   std::vector<Outgoing> out = g.room.takeOutbox();
   std::string kept;
   for (const AttPreviewEvent& p : eventsOf<AttPreviewEvent>(out)) kept = p.question;
-  g.room.attContinue(g.subject, T0);
+  g.room.attContinue(g.subject, false, T0);
   out = g.room.takeOutbox();
   std::vector<AttQuestionEvent> shown = eventsOf<AttQuestionEvent>(out);
   CHECK_EQ(shown.size(), std::size_t(1));
@@ -178,8 +178,8 @@ TEST(att_skipped_questions_never_reach_anyone_else) {
 
 TEST(att_continue_starts_pick_phase) {
   AttGame g(4);
-  CHECK_EQ(g.room.attContinue(g.others()[0], T0), std::string("not the subject"));
-  CHECK_EQ(g.room.attContinue(g.subject, T0 + 3'000), std::string(""));
+  CHECK_EQ(g.room.attContinue(g.others()[0], false, T0), std::string("not the subject"));
+  CHECK_EQ(g.room.attContinue(g.subject, false, T0 + 3'000), std::string(""));
   CHECK_EQ(g.room.phase(), Phase::AttPick);
   CHECK(g.room.deadlineMs() == std::optional<std::int64_t>(T0 + 48'000));
   CHECK_EQ(g.room.attSkip(g.subject, T0), std::string("wrong phase"));  // too late to skip
@@ -197,7 +197,7 @@ TEST(att_choose_deadline_uses_question_on_screen) {
 TEST(att_pick_validation) {
   AttGame g(4);
   CHECK_EQ(g.room.attPick(g.subject, 'A', T0), std::string("wrong phase"));  // still choosing
-  g.room.attContinue(g.subject, T0);
+  g.room.attContinue(g.subject, false, T0);
   CHECK_EQ(g.room.attPick(g.subject, std::nullopt, T0), std::string("invalid option"));  // no pass
   CHECK_EQ(g.room.attPick(g.others()[0], 'E', T0), std::string("invalid option"));
   CHECK_EQ(g.room.attPick("p999", 'A', T0), std::string("not in a room"));
@@ -207,7 +207,7 @@ TEST(att_pick_validation) {
 
 TEST(att_picks_stay_secret_until_reveal) {
   AttGame g(4);
-  g.room.attContinue(g.subject, T0);
+  g.room.attContinue(g.subject, false, T0);
   g.room.takeOutbox();
   g.room.attPick(g.subject, 'C', T0);
   std::vector<Outgoing> out = g.room.takeOutbox();
@@ -218,7 +218,7 @@ TEST(att_picks_stay_secret_until_reveal) {
 
 TEST(att_waits_for_subject_answer) {
   AttGame g(4);
-  g.room.attContinue(g.subject, T0);
+  g.room.attContinue(g.subject, false, T0);
   for (const std::string& id : g.others()) g.room.attPick(id, 'A', T0);
   CHECK_EQ(g.room.phase(), Phase::AttPick);  // everyone else done, subject not yet
   g.room.attPick(g.subject, 'A', T0);
@@ -229,7 +229,7 @@ TEST(att_round_scores_and_reveals) {
   AttGame g(4);
   std::map<std::string, int> before = g.scores();
   std::vector<std::string> o = g.others();
-  g.room.attContinue(g.subject, T0);
+  g.room.attContinue(g.subject, false, T0);
   g.room.takeOutbox();
   g.room.attPick(g.subject, 'B', T0);
   g.room.attPick(o[0], 'B', T0);
@@ -251,7 +251,7 @@ TEST(att_round_scores_and_reveals) {
 TEST(att_perfect_round_in_room) {
   AttGame g(4);
   std::map<std::string, int> before = g.scores();
-  g.room.attContinue(g.subject, T0);
+  g.room.attContinue(g.subject, false, T0);
   g.room.attPick(g.subject, 'D', T0);
   for (const std::string& id : g.others()) g.room.attPick(id, 'D', T0);
   std::vector<AttResultEvent> r = eventsOf<AttResultEvent>(g.room.takeOutbox());
@@ -262,7 +262,7 @@ TEST(att_perfect_round_in_room) {
 TEST(att_subject_away_no_answer_nobody_scores) {
   AttGame g(4);
   std::map<std::string, int> before = g.scores();
-  g.room.attContinue(g.subject, T0);
+  g.room.attContinue(g.subject, false, T0);
   g.room.disconnect(g.subject, T0);
   for (const std::string& id : g.others()) g.room.attPick(id, 'A', T0);
   CHECK_EQ(g.room.phase(), Phase::AttPick);  // still waits for the subject
@@ -342,7 +342,7 @@ TEST(att_rejoin_catch_up) {
 TEST(att_display_snapshot_has_no_preview) {
   AttGame g(4);
   for (const Event& e : g.room.displaySnapshot()) CHECK(!std::holds_alternative<AttPreviewEvent>(e));
-  g.room.attContinue(g.subject, T0);
+  g.room.attContinue(g.subject, false, T0);
   bool hasQuestion = false;
   for (const Event& e : g.room.displaySnapshot()) {
     if (std::holds_alternative<AttQuestionEvent>(e)) hasQuestion = true;

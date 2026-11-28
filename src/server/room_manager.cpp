@@ -29,7 +29,8 @@ std::string normalizeCode(const std::string& raw) {
 bool isPlayerAction(const std::string& type) {
   return type == "START_MATCH" || type == "NEXT" || type == "END_MATCH" || type == "CAST_VOTE" ||
          type == "GUESS_WORD" || type == "SUBMIT_CHOICE" || type == "ATT_SKIP" ||
-         type == "ATT_CONTINUE" || type == "ATT_PICK" || type == "SET_AVATAR";
+         type == "ATT_CONTINUE" || type == "ATT_PICK" || type == "SET_AVATAR" ||
+         type == "ATT_WRITE" || type == "ATT_MARK";
 }
 
 bool isJoinAction(const std::string& type) {
@@ -139,7 +140,33 @@ std::string RoomManager::playerAction(const Seat& seat, const std::string& type,
     return room.setAvatar(me, avatar);
   }
   if (type == "ATT_SKIP") return room.attSkip(me, nowMs);
-  if (type == "ATT_CONTINUE") return room.attContinue(me, nowMs);
+  if (type == "ATT_CONTINUE") {
+    std::string kind;
+    if (!readString(payload, "kind", kind) || (kind != "mc" && kind != "open")) {
+      return "invalid message";
+    }
+    return room.attContinue(me, kind == "open", nowMs);
+  }
+  if (type == "ATT_WRITE") {
+    std::string text;
+    if (!readString(payload, "text", text)) return "invalid message";
+    return room.attWrite(me, text, nowMs);
+  }
+  if (type == "ATT_MARK") {
+    // marks: [{id, mark}], both strings.
+    auto it = payload.find("marks");
+    if (it == payload.end() || !it->is_array()) return "invalid message";
+    std::vector<std::pair<std::string, std::string>> marks;
+    for (const json& m : *it) {
+      std::string id;
+      std::string mark;
+      if (!m.is_object() || !readString(m, "id", id) || !readString(m, "mark", mark)) {
+        return "invalid message";
+      }
+      marks.push_back({id, mark});
+    }
+    return room.attMark(me, marks, nowMs);
+  }
   if (type == "ATT_PICK") {
     // The key must be present; null means Pass. A string must be one letter A-D.
     auto it = payload.find("option");

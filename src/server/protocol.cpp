@@ -128,13 +128,17 @@ json toJson(const AttSubjectEvent& e) {
 }
 
 json toJson(const AttPreviewEvent& e) {
-  return message("ATT_PREVIEW",
-                 {{"question", e.question}, {"options", e.options}, {"skipsLeft", e.skipsLeft}});
+  return message("ATT_PREVIEW", {{"question", e.question},
+                                 {"options", e.options},
+                                 {"openQuestion", e.openQuestion},
+                                 {"skipsLeft", e.skipsLeft}});
 }
 
 json toJson(const AttQuestionEvent& e) {
-  return message("ATT_QUESTION",
-                 {{"subjectId", e.subjectId}, {"question", e.question}, {"options", e.options}});
+  return message("ATT_QUESTION", {{"subjectId", e.subjectId},
+                                  {"question", e.question},
+                                  {"open", e.open},
+                                  {"options", json(e.options)}});
 }
 
 json toJson(const AttResultEvent& e) {
@@ -142,11 +146,24 @@ json toJson(const AttResultEvent& e) {
   for (const AttPrediction& p : e.predictions) {
     predictions.push_back({{"playerId", p.playerId}, {"option", optionToJson(p.option)}});
   }
+  json guesses = json::array();
+  for (const AttGuess& g : e.guesses) {
+    guesses.push_back({{"playerId", g.playerId}, {"text", orNull(g.text)}, {"mark", orNull(g.mark)}});
+  }
   return message("ATT_RESULT", {{"subjectId", e.subjectId},
+                                {"open", e.open},
                                 {"answer", optionToJson(e.answer)},
                                 {"predictions", predictions},
                                 {"perfect", e.perfect},
+                                {"answerText", orNull(e.answerText)},
+                                {"guesses", guesses},
                                 {"points", pointsToJson(e.points)}});
+}
+
+json toJson(const AttJudgeEvent& e) {
+  json guesses = json::array();
+  for (const AttJudgeItem& g : e.guesses) guesses.push_back({{"id", g.id}, {"text", g.text}});
+  return message("ATT_JUDGE", {{"answer", e.answer}, {"guesses", guesses}});
 }
 
 json toJson(const AwardEvent& e) {

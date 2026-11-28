@@ -26,4 +26,24 @@ AttScore attPoints(const std::vector<std::string>& playerIds, const std::string&
   return score;
 }
 
+bool isAttMark(const std::string& mark) {
+  return mark == "nailed" || mark == "close" || mark == "nope";
+}
+
+std::vector<PointsDelta> attOpenPoints(const std::vector<std::string>& playerIds,
+                                       const std::string& subjectId, bool subjectAnswered,
+                                       const std::vector<AttGuess>& guesses) {
+  std::vector<PointsDelta> points;
+  for (const std::string& id : playerIds) {
+    int delta = 0;
+    for (const AttGuess& g : guesses) {
+      if (g.playerId != id || id == subjectId || !subjectAnswered || !g.text || !g.mark) continue;
+      if (*g.mark == "nailed") delta = kAttNailedPoints;
+      if (*g.mark == "close") delta = kAttClosePoints;
+    }
+    points.push_back({id, delta});
+  }
+  return points;
+}
+
 }  // namespace feast
