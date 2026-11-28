@@ -29,8 +29,9 @@ milliseconds.
 | `mystery_reveal`  | mystery | none     | host `NEXT`                                                            |
 | `wyr_choose`      | wyr     | 30 s     | all connected players submitted, deadline, or host `NEXT`              |
 | `wyr_reveal`      | wyr     | none     | host `NEXT`                                                            |
-| `att_choose`      | att     | 20 s     | subject sends `ATT_CONTINUE`, deadline, or host `NEXT` (all use the question on the subject's screen) |
-| `att_pick`        | att     | 45 s     | every connected player picked or passed **and** the subject has answered, deadline, or host `NEXT` |
+| `att_choose`      | att     | 20 s     | subject sends `ATT_CONTINUE`, deadline, or host `NEXT` (the last two use the multiple-choice question on screen) |
+| `att_pick`        | att     | 45 s (multiple choice) or 60 s (open-ended) | every connected player answered or passed **and** the subject has answered, deadline, or host `NEXT`. Open-ended goes on to `att_judge` if the subject answered and anyone guessed, otherwise straight to `att_reveal` |
+| `att_judge`       | att     | 60 s     | (open-ended only) subject sends `ATT_MARK`, deadline, or host `NEXT` (unmarked guesses count as Not quite) |
 | `att_reveal`      | att     | none     | host `NEXT`: the next subject's `att_choose`, else `awards` |
 | `awards`          | none    | none     | host `NEXT` reveals the next award; after the last one, `match_over`. Skipped entirely if no award has a winner |
 | `paused`          | any     | none     | 3+ players (2+ in test mode) connected again (resumes), or host `END_MATCH` |
@@ -63,9 +64,11 @@ never happen and `awards` (or `match_over` if there are none) follows the last
 | `CAST_VOTE`     | `targetId` (string or `null`) | `mystery_vote`, sender is in the round, has not voted. `null` means Skip. A string must be a player in the round who is not the sender. |
 | `GUESS_WORD`    | `word`                     | `mystery_discuss` (a steal) or `mystery_guess` (final guess), sender is the impostor, has not guessed this round. Word is 1–30 characters after trimming. No `SUBMITTED` is sent for it (it would name the impostor). |
 | `SUBMIT_CHOICE` | `choice` (`"A"` or `"B"`) | `wyr_choose`, has not submitted. |
-| `ATT_PICK`      | `option` (`"A"`–`"D"`, or `null`) | `att_pick`, has not picked this round. From the subject: their real answer (`null` is `ERROR` `"invalid option"`). From anyone else: their prediction, or `null` to Pass. |
-| `ATT_SKIP`      | `{}`                       | `att_choose`, sender is the subject (`"not the subject"`), has a skip left (2 per turn, `"no skips left"`). Shows the subject another question. |
-| `ATT_CONTINUE`  | `{}`                       | `att_choose`, sender is the subject. Uses the question on their screen and starts `att_pick`. |
+| `ATT_PICK`      | `option` (`"A"`–`"D"`, or `null`) | `att_pick` on a **multiple-choice** question, has not answered this round. From the subject: their real answer (`null` is `ERROR` `"invalid option"`). From anyone else: their prediction, or `null` to Pass. |
+| `ATT_WRITE`     | `text` (string)            | `att_pick` on an **open-ended** question, has not answered this round. After trimming, 1–80 characters (`"invalid answer"` otherwise). From the subject: their real answer. From anyone else: their guess, or `""` to Pass. |
+| `ATT_MARK`      | `marks`: [`{id, mark}`], `mark` one of `"nailed"`, `"close"`, `"nope"` | `att_judge`, sender is the subject. `id`s are from `ATT_JUDGE` (`"invalid mark"` for an unknown id or mark). Guesses left out count as `"nope"`. Ends judging. |
+| `ATT_SKIP`      | `{}`                       | `att_choose`, sender is the subject (`"not the subject"`), has a skip left (2 per turn, `"no skips left"`). Shows the subject a new pair of questions. |
+| `ATT_CONTINUE`  | `kind` (`"mc"` or `"open"`) | `att_choose`, sender is the subject. Plays the multiple-choice or the open-ended question on their screen and starts `att_pick`. |
 | `NEXT`          | `{}`                       | Host only. Any phase except `lobby` and `paused`.                                                            |
 | `END_MATCH`     | `{}`                       | Host only. Any phase except `lobby` and `match_over`. Goes to `match_over`.                                  |
 
@@ -81,8 +84,9 @@ player socket and every display socket in the room. Nothing sent to the
 whole room may contain a word or the impostor's identity before the reveal (except a
 caught impostor in `VOTE_RESULT`), and no one's vote or Would You Rather choice before
 its result message. In Around the Table, no one's pick (the subject's answer or anyone's
-prediction) is sent before `ATT_RESULT`, the questions a subject skipped are never sent to
-anyone but the subject, and there is no host-only or private view of anyone's picks.
+prediction, an open-ended answer or guess) is sent to anyone before `ATT_RESULT`, except
+the anonymous guesses in `ATT_JUDGE` to the subject; the questions a subject skipped are
+never sent to anyone but the subject, and there is no host-only or private view of anyone's picks.
 
 | Type | Payload | Sent to |
 |---|---|---|
@@ -98,9 +102,10 @@ anyone but the subject, and there is no host-only or private view of anyone's pi
 | `WYR_PROMPT`    | `optionA`, `optionB` | Everyone, at the start of `wyr_choose`. |
 | `WYR_RESULT`    | `choices`: [`{playerId, choice}`], `countA`, `countB`, `majority` (`"A"`, `"B"`, or `null` on an even split), `points`: [`{playerId, delta}`] | Everyone, entering `wyr_reveal`. |
 | `ATT_SUBJECT`   | `subjectId`, `round`, `total` | Everyone, at the start of `att_choose`. |
-| `ATT_PREVIEW`   | `question`, `options`: [4 strings], `skipsLeft` (0–2) | **The subject only.** At the start of `att_choose` and after each `ATT_SKIP`. Others only see `PHASE` `att_choose` and the subject's id in `ATT_SUBJECT`. |
-| `ATT_QUESTION`  | `subjectId`, `question`, `options`: [4 strings, for A to D] | Everyone, at the start of `att_pick`: the question the subject chose. |
-| `ATT_RESULT`    | `subjectId`, `answer` (`"A"`–`"D"`, or `null` if the subject didn't answer), `predictions`: [`{playerId, option}`] (`option` `null` = passed; players who didn't pick are left out), `perfect` (bool: perfect-round bonus paid), `points`: [`{playerId, delta}`] | Everyone, entering `att_reveal`. |
+| `ATT_PREVIEW`   | `question`, `options`: [4 strings], `openQuestion`, `skipsLeft` (0–2) | **The subject only.** At the start of `att_choose` and after each `ATT_SKIP`: the multiple-choice question with its options, and the open-ended question. Others only see `PHASE` `att_choose` and the subject's id in `ATT_SUBJECT`. |
+| `ATT_QUESTION`  | `subjectId`, `question`, `open` (bool), `options`: [4 strings, for A to D; empty when `open`] | Everyone, at the start of `att_pick`: the question the subject chose. |
+| `ATT_JUDGE`     | `answer` (the subject's own text), `guesses`: [`{id, text}`] (shuffled, **no names**) | **The subject only**, at the start of `att_judge`. |
+| `ATT_RESULT`    | `subjectId`, `open` (bool). Multiple choice: `answer` (`"A"`–`"D"`, or `null` if the subject didn't answer), `predictions`: [`{playerId, option}`] (`option` `null` = passed; players who didn't pick are left out), `perfect` (bool). Open-ended: `answerText` (string, or `null`), `guesses`: [`{playerId, text, mark}`] (`text` `null` = passed, `mark` `null` for a pass). Both: `points`: [`{playerId, delta}`] | Everyone, entering `att_reveal`. |
 | `AWARD`         | `index` (1-based), `total`, `id`, `title`, `description`, `playerIds` (winners; ties share), `points` (75 each) | Everyone, on each step of `awards`. The winners' scores go up by `points` at the same time (`ROOM_STATE` follows). |
 | `MATCH_OVER`    | `winnerIds` (list; ties are co-champions), `leaderboard`: [`{playerId, name, score}`] sorted high to low, `awards`: [`{id, title, playerIds}`] (every award given this match, for the final screen; empty after End match) | Everyone. |
 
@@ -113,7 +118,7 @@ Scores live in `ROOM_STATE.players[].score`; there is no separate `SCORES` messa
    has a saved token. On `ERROR`, it clears the token and shows the join screen.
 3. The server answers `REJOIN` with `JOINED`, `ROOM_STATE`, the current `PHASE`, and any
    messages the player needs to rebuild the current screen (`YOUR_WORD`, `VOTE_RESULT`,
-   `WYR_PROMPT`, `ATT_SUBJECT`, `ATT_PREVIEW` (subject only), `ATT_QUESTION`, `SUBMITTED`,
+   `WYR_PROMPT`, `ATT_SUBJECT`, `ATT_PREVIEW` and `ATT_JUDGE` (subject only), `ATT_QUESTION`, `SUBMITTED`,
    `AWARD`, results), still respecting the secrecy
    rules above. A player's own pick is not sent back to them before the reveal.
 4. If the player has an open socket already, the old socket is closed and replaced.
@@ -143,4 +148,4 @@ opens `/display`, enters the room code, and sends `WATCH_ROOM`.
 `"not in a room"`, `"room not found"`, `"room is full"`, `"name taken"`,
 `"match already started"`, `"not the host"`, `"not enough players"`, `"wrong phase"`,
 `"already submitted"`, `"cannot vote for yourself"`, `"not the impostor"`,
-`"not a player"`, `"invalid option"`, `"invalid avatar"`, `"not the subject"`, `"no skips left"`, `"invalid message"`.
+`"not a player"`, `"invalid option"`, `"invalid answer"`, `"invalid mark"`, `"invalid avatar"`, `"not the subject"`, `"no skips left"`, `"invalid message"`.

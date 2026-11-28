@@ -46,7 +46,9 @@ route-plus-callback code is short enough to explain line by line.
 | Round number, big countdown | Small countdown |
 | "5 of 7 voted" progress | Vote buttons, secret word (blurred), guess box, A/B buttons |
 | Would You Rather prompt, large | A/B buttons |
-| Around the Table: "Alex is picking a question…" | Subject: the question privately, with Continue and Skip (2 per turn). Others: "Alex is picking a question…" |
+| Around the Table: "Alex is picking a question…" | Subject: a multiple-choice and an open-ended question privately, a button to play each, and Skip (2 per turn). Others: "Alex is picking a question…" |
+| Open-ended: subject's name, the question, "4 of 6 locked in" | Subject: type your real answer. Others: type your guess, or Pass |
+| Open-ended: "Alex is judging…" | Subject: every guess, shuffled and unnamed, with ✅ / 👌 / ❌ and Done |
 | Around the Table: subject's name, chosen question, A–D options, "4 of 6 locked in" | Subject: "Pick your real answer." Others: "What would Alex pick?" A–D buttons plus Pass |
 | Around the Table reveal: answer cards flip over one by one, then the subject's answer | "You called it! +100" or "Alex surprised you" |
 | Awards, Mario Party style: one award at a time, big title, winners, "+75", scores ticking up | "🔮 You're the Mind Reader! +75" or who won it |

@@ -153,23 +153,31 @@ Each round:
 
 1. **Subject.** The server picks a random connected player who hasn't been the subject yet
    this match. Everyone sees who it is.
-2. **Question choice (20 s), subject only.** The subject privately sees a question from
-   `docs/around-the-table-questions.md` with its four options (A to D) and taps
-   **Continue** to use it, or **Skip** to see another one, up to **2 skips** per turn.
-   Everyone else sees "Alex is picking a question…". Skipped questions are never shown to
-   anyone else. If the 20 s run out (or the host taps Next), the question on screen is used.
-3. **Pick phase (45 s).** The chosen question and its options appear on every phone and
-   the big screen, with the subject's name, e.g. "Alex: You have a completely free
-   Saturday. What are you doing?" At the same time:
-   - the **subject** privately picks their real answer, and
-   - **every other player** privately picks what they think the subject chose, or taps
+2. **Question choice (20 s), subject only.** The subject privately sees **two** questions
+   from `docs/around-the-table-questions.md`: a **multiple-choice** one (four options, A to
+   D) and an **open-ended** one ("The Group Knows You"). They tap the one they want to
+   play, or **Skip** to get a new pair, up to **2 skips** per turn. Everyone else sees
+   "Alex is picking a question…". Skipped questions are never shown to anyone else. If the
+   20 s run out (or the host taps Next), the multiple-choice question on screen is used.
+3. **Answer phase.** The chosen question appears on every phone and the big screen, with
+   the subject's name, e.g. "Alex: You have a completely free Saturday. What are you
+   doing?" At the same time:
+   - **Multiple choice (45 s):** the **subject** privately picks their real answer, and
+     **every other player** privately picks what they think the subject chose, or taps
      **Pass** (no prediction, no penalty).
-   Each player picks once and can't change it. Nobody sees anyone's pick, the subject's
-   included, until the reveal.
-4. **Reveal.** Everyone sees the subject's answer, every player's prediction (or pass), who
-   was right, and points. The subject can explain their pick out loud, especially if it
-   surprised everyone.
-5. **Next subject.** The host taps Next. The game continues until every player has been the
+   - **Open-ended (60 s):** the **subject** privately types their real answer, and **every
+     other player** types a guess at it (1–80 characters), or taps **Pass**.
+   Each player answers once and can't change it. Nobody sees anyone's answer, the
+   subject's included, until the reveal.
+4. **Judging (open-ended only, 60 s).** The subject privately sees every guess,
+   **shuffled and without names**, and marks each one ✅ **Nailed it**, 👌 **Close**, or
+   ❌ **Not quite**, then taps Done. Everyone else sees "Alex is judging…". Guesses still
+   unmarked when the time runs out (or the host taps Next) count as Not quite. Skipped if
+   nobody guessed, or if the subject didn't answer.
+5. **Reveal.** Everyone sees the subject's answer, every player's prediction or guess (or
+   pass) with their name, who was right (or the subject's marks), and points. The subject
+   can explain their answer out loud, especially if it surprised everyone.
+6. **Next subject.** The host taps Next. The game continues until every player has been the
    subject once.
 
 ### Around the Table scoring
@@ -183,6 +191,11 @@ Your design's 2-point / 3-point values, scaled to match the other games (×50):
 | Wrong prediction, or Pass | 0 |
 | You are the subject | 0 (so there's no reason to answer anything but honestly) |
 | The subject didn't answer in time | Nobody scores this round; the reveal says so |
+| Open-ended: your guess is marked ✅ Nailed it | +100 |
+| Open-ended: your guess is marked 👌 Close | +50 |
+| Open-ended: ❌ Not quite, unmarked, or Pass | 0 |
+
+The perfect-round bonus is for multiple choice only.
 
 ### Rounds and turns
 
@@ -192,8 +205,8 @@ Your design's 2-point / 3-point values, scaled to match the other games (×50):
 - A player who is **disconnected when the next subject is picked** is passed over for now
   and picked in a later round if they're back. Players still away after everyone else has
   had a turn are skipped, and the game ends.
-- The pick phase ends early only once **every connected player has picked or passed and
-  the subject has answered**. It never ends early without the subject's answer; only the
+- The answer phase ends early only once **every connected player has answered or passed
+  and the subject has answered**. It never ends early without the subject's answer; only the
   deadline or the host's Next does that.
 
 ### Turning it off
@@ -207,8 +220,6 @@ night.
 
 From the design, saved for after game night because each needs new kinds of screens:
 
-- **The Group Knows You:** the subject writes a short answer, everyone writes a guess, and
-  the subject awards points to the closest guesses.
 - **"Who in the group…?" rounds:** everyone picks which player fits a description.
 - **Custom questions** added by the host.
 
@@ -224,7 +235,7 @@ added to their score as it's revealed, so the lead can change right at the end.
 | Mystery | 🕵️ **Master of Disguise** | Most rounds won as the impostor (escaped the vote or stole) |
 | Would You Rather | 🐑 **Crowd Pleaser** | Most picks on the majority side |
 | Would You Rather | 🐺 **Lone Wolf** | Most times as the only one on your side (3+ answering) |
-| Around the Table | 🔮 **Mind Reader** | Most correct predictions |
+| Around the Table | 🔮 **Mind Reader** | Most correct predictions (an open-ended guess marked Nailed it counts) |
 | Around the Table | 🤝 **Closest Friend** | Best prediction accuracy (correct ÷ predictions made, at least 2 made) |
 | Around the Table | 🌀 **Plot Twist** | The subject whose answer the smallest share of predictors got right |
 | Around the Table | 📖 **Open Book** | The subject whose answer the largest share of predictors got right |

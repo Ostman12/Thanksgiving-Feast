@@ -121,3 +121,30 @@ rules.md under Later.)
 35. **You plan the perfect group hangout. What is it?**
     A. Game night at someone's place · B. A night out · C. An outdoor adventure ·
     D. A road trip
+
+## Open-ended ("The Group Knows You")
+
+No options: the subject types their answer, everyone else types a guess, and the subject
+judges how close each guess was. Each turn offers one of these next to a multiple-choice
+question, and the subject picks which to play.
+
+1. What's your ideal way to spend a completely free afternoon?
+2. What's something you could talk about for hours without getting bored?
+3. What's one thing you always make time for, no matter how busy you are?
+4. What kind of place makes you feel most comfortable?
+5. What's something you always put off doing?
+6. You get $500 that you have to spend in 24 hours. What do you buy?
+7. You can master one skill overnight. Which one?
+8. You can live in another country for a year. Where do you go?
+9. You can invite any three people, living or historical, to dinner. Who?
+10. You get a free plane ticket anywhere in the world. Where are you going?
+11. What was your favorite thing to do as a kid?
+12. What food immediately reminds you of home?
+13. What's a hobby you used to have but haven't touched in years?
+14. What was your dream job when you were younger?
+15. Which fictional character did you look up to as a kid?
+16. What's a place from your childhood you'd love to visit again?
+17. What's a popular movie or game you don't get the hype about?
+18. What's an oddly specific thing that annoys you?
+19. If the group started a business together, what would you do in it?
+20. You could spend a whole day doing anything. What would you do?
