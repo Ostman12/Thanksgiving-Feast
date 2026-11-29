@@ -251,6 +251,12 @@ function renderGame() {
         el('p', { class: 'center muted' }, 'Everyone else: get ready to guess their answer.'));
     case 'att_pick':
       return renderAttPick();
+    case 'att_judge':
+      return fill('game-body',
+        el('p', { class: 'center' }, Feast.avatar(state.attSubject && playerOf(state.attSubject.subjectId)
+            ? playerOf(state.attSubject.subjectId).avatar : null, 'xl')),
+        el('p', { class: 'huge-text center' }, `⚖️ ${subjectName()} is judging the guesses…`),
+        el('p', { class: 'big center' }, 'Who got closest?'));
     case 'att_reveal':
       return renderAttReveal();
     case 'awards':
@@ -336,8 +342,10 @@ function renderAttPick() {
   fill('game-body',
     el('p', { class: 'big center' }, `🎤 ${nameOf(q.subjectId)}:`),
     el('p', { class: 'huge-text center' }, q.question),
-    el('div', { class: 'att-grid' }, LETTERS.map((l, i) =>
-      el('div', { class: 'option-card' }, el('span', { class: 'tag' }, l), q.options[i]))),
+    q.open
+      ? el('p', { class: 'big center' }, `✍️ Write your guess: what would ${nameOf(q.subjectId)} say?`)
+      : el('div', { class: 'att-grid' }, LETTERS.map((l, i) =>
+          el('div', { class: 'option-card' }, el('span', { class: 'tag' }, l), q.options[i]))),
     progressList('locked in'));
 }
 
@@ -346,6 +354,19 @@ function renderAttReveal() {
   const q = state.attQuestion;
   if (!r) return fill('game-body', el('p', { class: 'big center' }, 'Revealing…'));
   const name = nameOf(r.subjectId);
+  if (r.open) {
+    const markIcon = { nailed: '✅ Nailed it', close: '👌 Close', nope: '❌ Not quite' };
+    return fill('game-body',
+      q ? el('p', { class: 'big center' }, q.question) : null,
+      r.answerText !== null
+        ? el('p', { class: 'huge-text center' }, `${name} said “${r.answerText}”`)
+        : el('p', { class: 'huge-text center' }, `${name} didn't answer in time.`),
+      el('ul', { class: 'players grid' }, r.guesses.map((g) =>
+        el('li', { class: g.mark === 'nailed' ? 'done' : '' },
+          Feast.avatar(playerOf(g.playerId) && playerOf(g.playerId).avatar), el('b', {}, nameOf(g.playerId)), el('br'),
+          g.text ? `“${g.text}”` : 'passed', g.mark ? el('br') : null, g.mark ? markIcon[g.mark] : ''))),
+      pointsList(r.points));
+  }
   const who = (letter) => r.predictions.filter((p) => p.option === letter).map((p) => nameOf(p.playerId));
   fill('game-body',
     q ? el('p', { class: 'big center' }, q.question) : null,

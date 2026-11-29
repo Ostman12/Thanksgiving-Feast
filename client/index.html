@@ -125,6 +125,17 @@
 
     <section data-screen="att_pick" hidden>
       <div id="att-pick-body"></div>
+      <!-- Open-ended answers: a fixed input, so updates while typing don't wipe it. -->
+      <div id="att-write" hidden>
+        <input id="att-write-input" maxlength="80" autocomplete="off" enterkeyhint="send" class="wide">
+        <button id="att-write-btn" class="btn primary">Send</button>
+        <button id="att-pass-btn" class="btn subtle">Pass</button>
+      </div>
+      <p id="att-pick-progress" class="muted center"></p>
+    </section>
+
+    <section data-screen="att_judge" hidden>
+      <div id="att-judge-body"></div>
     </section>
 
     <section data-screen="att_reveal" hidden>

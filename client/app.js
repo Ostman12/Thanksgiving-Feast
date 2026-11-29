@@ -43,7 +43,9 @@ const state = {
   attPreview: null,   // ATT_PREVIEW payload: only when I'm the subject
   attQuestion: null,  // ATT_QUESTION payload: the chosen question
   attResult: null,    // ATT_RESULT payload
-  attMine: null,      // what I tapped: 'A'..'D', or 'pass'
+  attMine: null,      // what I answered: 'A'..'D', 'pass', or my open-ended text
+  attJudge: null,     // ATT_JUDGE payload: only when I'm the subject, judging
+  attMarks: {},       // my marks while judging: guess id -> 'nailed' | 'close' | 'nope'
   // Awards
   award: null,        // AWARD payload on screen
   // Taps waiting for the server (buttons stay locked meanwhile)
@@ -159,7 +161,10 @@ function handle({ type, payload }) {
       state.attQuestion = null;
       state.attResult = null;
       state.attMine = null;
+      state.attJudge = null;
+      state.attMarks = {};
       state.submitted = [];
+      $('att-write-input').value = '';
       break;
     case 'ATT_PREVIEW':
       state.attPreview = payload;
@@ -168,6 +173,10 @@ function handle({ type, payload }) {
     case 'ATT_QUESTION':
       state.attQuestion = payload;
       state.submitted = [];
+      break;
+    case 'ATT_JUDGE':
+      state.attJudge = payload;
+      state.attMarks = {};
       break;
     case 'ATT_RESULT':
       state.attResult = payload;
@@ -258,6 +267,7 @@ function render() {
     case 'wyr_reveal': renderWyrReveal(); break;
     case 'att_choose': renderAttChoose(); break;
     case 'att_pick': renderAttPick(); break;
+    case 'att_judge': renderAttJudge(); break;
     case 'att_reveal': renderAttReveal(); break;
     case 'awards': renderAward(); break;
     case 'match_over': renderMatchOver(); break;
@@ -321,6 +331,7 @@ const NEXT_LABELS = {
   wyr_choose: 'Reveal now',
   att_choose: 'Use this question',
   att_pick: 'Reveal now',
+  att_judge: 'End judging',
   match_over: 'Back to lobby',
 };
 
@@ -585,33 +596,67 @@ function renderAttChoose() {
   }
   const q = state.attPreview;
   const busy = state.pending === 'att';
-  const send = (type) => {
-    if (socket.send(type)) {
+  const send = (type, payload) => {
+    if (socket.send(type, payload)) {
       state.pending = 'att';
       render();
     }
   };
+  if (!q) {
+    fill('att-choose-body', el('h2', { class: 'center' }, '🎤 Your turn!'), el('p', { class: 'center' }, 'Loading…'));
+    return;
+  }
   fill('att-choose-body',
     el('h2', { class: 'center' }, '🎤 Your turn!'),
-    el('p', { class: 'center' }, 'Everyone will guess your answer. Happy with this question?'),
-    q ? el('div', { class: 'att-card' },
+    el('p', { class: 'center' }, 'Everyone will guess your answer. Pick one to play:'),
+    el('div', { class: 'att-card' },
+      el('p', { class: 'att-kind' }, '🔤 Multiple choice'),
       el('p', { class: 'att-question' }, q.question),
-      el('ul', { class: 'att-options' }, LETTERS.map((l, i) => el('li', {}, el('b', {}, `${l}. `), q.options[i]))))
-      : el('p', { class: 'center' }, 'Loading…'),
-    el('button', { class: 'btn primary', disabled: busy || !q, onclick: () => send('ATT_CONTINUE') },
-      'Use this question'),
-    el('button', { class: 'btn', disabled: busy || !q || q.skipsLeft <= 0, onclick: () => send('ATT_SKIP') },
-      q && q.skipsLeft > 0 ? `Skip (${q.skipsLeft} left)` : 'No skips left'));
+      el('ul', { class: 'att-options' }, LETTERS.map((l, i) => el('li', {}, el('b', {}, `${l}. `), q.options[i]))),
+      el('button', { class: 'btn primary', id: 'play-mc', disabled: busy,
+                     onclick: () => send('ATT_CONTINUE', { kind: 'mc' }) }, 'Play this one')),
+    el('div', { class: 'att-card' },
+      el('p', { class: 'att-kind' }, '✍️ Open-ended: everyone writes a guess'),
+      el('p', { class: 'att-question' }, q.openQuestion),
+      el('button', { class: 'btn primary', id: 'play-open', disabled: busy,
+                     onclick: () => send('ATT_CONTINUE', { kind: 'open' }) }, 'Play this one')),
+    el('button', { class: 'btn', disabled: busy || q.skipsLeft <= 0, onclick: () => send('ATT_SKIP') },
+      q.skipsLeft > 0 ? `Skip both (${q.skipsLeft} left)` : 'No skips left'));
 }
 
 // Step 3: the subject answers, everyone else predicts (or passes).
 function renderAttPick() {
   const q = state.attQuestion;
+  $('att-write').hidden = true;
   if (!q) {
     fill('att-pick-body', el('p', { class: 'center' }, 'Loading…'));
+    $('att-pick-progress').textContent = '';
     return;
   }
   const done = iSubmitted() || state.pending === 'att';
+  $('att-pick-progress').textContent = `${progress()} locked in`;
+  const header = [
+    el('p', { class: 'att-who' }, iAmSubject() ? '🎤 About you' : `🎤 About ${subjectName()}`),
+    el('p', { class: 'att-question' }, q.question),
+  ];
+  if (done) {
+    let mine = '';
+    if (state.attMine === 'pass') mine = 'You passed.';
+    else if (q.open && state.attMine) mine = `“${state.attMine}”`;
+    else if (state.attMine) mine = `${state.attMine}. ${optionText(q, state.attMine)}`;
+    fill('att-pick-body', header,
+      el('p', { class: 'big center' }, state.pending ? 'Sending…' : 'Locked in ✓'),
+      mine ? el('p', { class: 'center' }, mine) : null);
+    return;
+  }
+  if (q.open) {
+    // The input itself is fixed in index.html; only the words around it change.
+    fill('att-pick-body', header,
+      el('p', { class: 'step' }, iAmSubject() ? 'Type your real answer:' : `What would ${subjectName()} say?`));
+    $('att-write').hidden = false;
+    $('att-pass-btn').hidden = iAmSubject();  // the subject can't pass
+    return;
+  }
   const pick = (option) => {
     if (state.pending || iSubmitted()) return;
     if (socket.send('ATT_PICK', { option })) {
@@ -620,25 +665,49 @@ function renderAttPick() {
       render();
     }
   };
-  const header = [
-    el('p', { class: 'att-who' }, iAmSubject() ? '🎤 About you' : `🎤 About ${subjectName()}`),
-    el('p', { class: 'att-question' }, q.question),
-  ];
-  if (done) {
-    const mine = state.attMine === 'pass' ? 'You passed.'
-        : state.attMine ? `${state.attMine}. ${optionText(q, state.attMine)}` : '';
-    fill('att-pick-body', header,
-      el('p', { class: 'big center' }, state.pending ? 'Sending…' : 'Locked in ✓'),
-      mine ? el('p', { class: 'center' }, mine) : null,
-      el('p', { class: 'muted center' }, `${progress()} locked in`));
-    return;
-  }
   fill('att-pick-body', header,
     el('p', { class: 'step' }, iAmSubject() ? 'Pick your real answer:' : `What would ${subjectName()} pick?`),
     el('div', { class: 'choices' }, LETTERS.map((l, i) =>
       el('button', { class: 'btn option', 'data-att': l, onclick: () => pick(l) }, el('b', {}, `${l}. `), q.options[i]))),
-    iAmSubject() ? null : el('button', { class: 'btn subtle', 'data-att': 'pass', onclick: () => pick(null) }, 'Pass'),
-    el('p', { class: 'muted center' }, `${progress()} locked in`));
+    iAmSubject() ? null : el('button', { class: 'btn subtle', 'data-att': 'pass', onclick: () => pick(null) }, 'Pass'));
+}
+
+// Open-ended step 4: the subject marks every guess (shuffled, no names).
+const MARKS = [['nailed', '✅ Nailed it'], ['close', '👌 Close'], ['nope', '❌ Not quite']];
+
+function renderAttJudge() {
+  if (!iAmSubject() || !state.attJudge) {
+    fill('att-judge-body',
+      el('p', { class: 'center' }, Feast.avatar(playerOf(state.attSubject && state.attSubject.subjectId)
+          ? playerOf(state.attSubject.subjectId).avatar : null, 'xl')),
+      el('h2', { class: 'center' }, `⚖️ ${subjectName()} is judging…`),
+      el('p', { class: 'center' }, 'Who got closest to the real answer?'));
+    return;
+  }
+  const j = state.attJudge;
+  const busy = state.pending === 'att';
+  const done = () => {
+    const marks = Object.entries(state.attMarks).map(([id, mark]) => ({ id, mark }));
+    if (socket.send('ATT_MARK', { marks })) {
+      state.pending = 'att';
+      render();
+    }
+  };
+  fill('att-judge-body',
+    el('h2', { class: 'center' }, '⚖️ Judge the guesses'),
+    el('p', { class: 'center' }, 'Your answer: ', el('b', {}, `“${j.answer}”`)),
+    el('p', { class: 'muted center' }, 'Names are hidden until the reveal.'),
+    j.guesses.map((g) => el('div', { class: 'judge-card' },
+      el('p', { class: 'judge-text' }, `“${g.text}”`),
+      el('div', { class: 'judge-marks' }, MARKS.map(([mark, label]) =>
+        el('button', {
+          class: `btn mark ${state.attMarks[g.id] === mark ? 'selected' : ''}`,
+          'data-mark': `${g.id}:${mark}`,
+          disabled: busy,
+          onclick: () => { state.attMarks[g.id] = mark; render(); },
+        }, label))))),
+    el('button', { class: 'btn primary', id: 'judge-done', disabled: busy, onclick: done },
+      busy ? 'Sending…' : 'Done'));
 }
 
 // Step 4: the reveal.
@@ -651,30 +720,45 @@ function renderAttReveal() {
   }
   const name = nameOf(r.subjectId);
   const delta = myDelta(r.points);
-  const right = r.predictions.filter((p) => p.option && p.option === r.answer).length;
-  const made = r.predictions.filter((p) => p.option).length;
+  const answered = r.open ? r.answerText !== null : r.answer !== null;
+  const markIcon = { nailed: '✅', close: '👌', nope: '❌' };
   let mine;
   if (r.subjectId === state.me) {
-    mine = r.answer ? `${right} of ${made} knew your answer.` : "You didn't answer in time.";
+    const made = r.open ? r.guesses.filter((g) => g.text).length : r.predictions.filter((p) => p.option).length;
+    const right = r.open ? r.guesses.filter((g) => g.mark === 'nailed').length
+                         : r.predictions.filter((p) => p.option && p.option === r.answer).length;
+    mine = answered ? `${right} of ${made} ${r.open ? 'nailed it' : 'knew your answer'}.` : "You didn't answer in time.";
   } else if (delta) {
-    mine = `You called it! ${Feast.signed(delta)} 🎉`;
+    mine = `${r.open && delta < 100 ? 'Close!' : 'You called it!'} ${Feast.signed(delta)} 🎉`;
+  } else if (!answered) {
+    mine = 'No points this round.';
   } else {
-    const p = r.predictions.find((x) => x.playerId === state.me);
-    mine = !r.answer ? 'No points this round.' : p && p.option ? `${name} surprised you!` : 'You passed.';
+    const p = r.open ? r.guesses.find((x) => x.playerId === state.me) : r.predictions.find((x) => x.playerId === state.me);
+    const guessed = p && (r.open ? p.text : p.option);
+    mine = guessed ? `${name} surprised you!` : 'You passed.';
   }
+  let answerCard;
+  if (!answered) {
+    answerCard = el('p', { class: 'big center' }, `${name} didn't answer in time, so nobody scores.`);
+  } else if (r.open) {
+    answerCard = el('div', { class: 'att-answer' }, el('span', { class: 'muted' }, `${name} said`), el('b', {}, `“${r.answerText}”`));
+  } else {
+    answerCard = el('div', { class: 'att-answer' }, el('span', { class: 'muted' }, `${name} picked`),
+      el('b', {}, `${r.answer}. ${optionText(q, r.answer)}`));
+  }
+  const list = r.open
+    ? r.guesses.map((g) => el('li', {}, Feast.avatar(playerOf(g.playerId) && playerOf(g.playerId).avatar),
+        `${nameOf(g.playerId)}: `, g.text ? `“${g.text}” ${g.mark ? markIcon[g.mark] : ''}` : 'passed'))
+    : r.predictions.map((p) => el('li', {}, `${nameOf(p.playerId)}: `,
+        !p.option ? 'passed' : `${p.option} ${p.option === r.answer ? '✅' : '❌'}`));
   fill('att-reveal-body',
     q ? el('p', { class: 'att-question' }, q.question) : null,
-    r.answer
-      ? el('div', { class: 'att-answer' }, el('span', { class: 'muted' }, `${name} picked`),
-          el('b', {}, `${r.answer}. ${optionText(q, r.answer)}`))
-      : el('p', { class: 'big center' }, `${name} didn't answer in time, so nobody scores.`),
+    answerCard,
     r.perfect ? el('p', { class: 'big center perfect' }, '🎯 Perfect round! Everyone got it!') : null,
     el('p', { class: 'big center' }, mine),
-    el('ul', { class: 'plain' }, r.predictions.map((p) =>
-      el('li', {}, `${nameOf(p.playerId)}: `,
-        !p.option ? 'passed' : `${p.option} ${p.option === r.answer ? '✅' : '❌'}`))),
+    el('ul', { class: 'plain' }, list),
     pointsList(r.points),
-    r.subjectId === state.me && r.answer ? el('p', { class: 'muted center' }, 'Tell everyone why you picked it!') : null);
+    r.subjectId === state.me && answered ? el('p', { class: 'muted center' }, 'Tell everyone the story!') : null);
 }
 
 // ------------------------------------------------------------------ awards
@@ -736,6 +820,32 @@ $('create-btn').addEventListener('click', () => {
   if (socket.send('CREATE_ROOM', { name })) state.joining = true;
   render();
 });
+
+function sendWrite(text) {
+  if (state.pending || iSubmitted()) return;
+  if (!text && iAmSubject()) {
+    Feast.toast('Type your answer first');
+    return;
+  }
+  if (socket.send('ATT_WRITE', { text })) {
+    state.attMine = text || 'pass';
+    state.pending = 'att';
+    $('att-write-input').value = '';
+    render();
+  }
+}
+$('att-write-btn').addEventListener('click', () => {
+  const text = $('att-write-input').value.trim();
+  if (!text) {
+    Feast.toast(iAmSubject() ? 'Type your answer first' : 'Type a guess, or tap Pass');
+    return;
+  }
+  sendWrite(text);
+});
+$('att-write-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('att-write-btn').click();
+});
+$('att-pass-btn').addEventListener('click', () => sendWrite(''));
 
 $('avatar-done').addEventListener('click', () => {
   state.editingAvatar = false;  // client only: the avatar was already saved on each tap
