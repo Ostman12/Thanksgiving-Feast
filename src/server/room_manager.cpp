@@ -30,7 +30,7 @@ bool isPlayerAction(const std::string& type) {
   return type == "START_MATCH" || type == "NEXT" || type == "END_MATCH" || type == "CAST_VOTE" ||
          type == "GUESS_WORD" || type == "SUBMIT_CHOICE" || type == "ATT_SKIP" ||
          type == "ATT_CONTINUE" || type == "ATT_PICK" || type == "SET_AVATAR" ||
-         type == "ATT_WRITE" || type == "ATT_MARK";
+         type == "ATT_WRITE" || type == "ATT_MARK" || type == "ATT_RATE";
 }
 
 bool isJoinAction(const std::string& type) {
@@ -151,6 +151,14 @@ std::string RoomManager::playerAction(const Seat& seat, const std::string& type,
     std::string text;
     if (!readString(payload, "text", text)) return "invalid message";
     return room.attWrite(me, text, nowMs);
+  }
+  if (type == "ATT_RATE") {
+    std::string id;
+    std::string mark;
+    if (!readString(payload, "id", id) || !readString(payload, "mark", mark)) {
+      return "invalid message";
+    }
+    return room.attRate(me, id, mark, nowMs);
   }
   if (type == "ATT_MARK") {
     // marks: [{id, mark}], both strings.

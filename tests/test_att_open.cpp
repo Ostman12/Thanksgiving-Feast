@@ -374,3 +374,161 @@ TEST(server_open_round_over_json) {
   CHECK_EQ(result[0]["guesses"].size(), std::size_t(3));
   CHECK_EQ(result[0]["guesses"][0]["mark"], "close");
 }
+
+// ================================================================ live judging (ATT_RATE / ATT_JUDGING)
+
+namespace {
+// An open round written and waiting for judging: subject answers, two guess, one passes.
+struct JudgingGame : OpenGame {
+  AttJudgeEvent judge;
+  std::vector<Outgoing> startEvents;
+  JudgingGame() {
+    goOpen();
+    std::vector<std::string> o = others();
+    room.attWrite(subject, "Sleeping in", T0);
+    room.attWrite(o[0], "Sleep all day", T0);
+    room.attWrite(o[1], "Skydiving", T0);
+    room.takeOutbox();
+    room.attWrite(o[2], "", T0);
+    startEvents = room.takeOutbox();
+    judge = eventsOf<AttJudgeEvent>(startEvents).at(0);
+  }
+  std::string idOf(const std::string& text) const {
+    for (const AttJudgeItem& g : judge.guesses) {
+      if (g.text == text) return g.id;
+    }
+    return "";
+  }
+};
+}  // namespace
+
+TEST(live_judging_starts_room_wide_without_names) {
+  JudgingGame g;
+  int live = 0;
+  for (const Outgoing& o : g.startEvents) {
+    if (const AttJudgingEvent* j = std::get_if<AttJudgingEvent>(&o.event)) {
+      ++live;
+      CHECK(o.toPlayerId.empty());  // everyone, incl. the big screen
+      CHECK_EQ(j->guesses.size(), std::size_t(2));
+      for (const AttJudgingItem& item : j->guesses) {
+        CHECK(!item.mark.has_value());  // nothing rated yet
+        CHECK(item.text != "Sleeping in");  // the subject's answer is not a guess
+      }
+      // Same order and ids as the subject's private list.
+      CHECK_EQ(j->guesses.at(0).id, g.judge.guesses.at(0).id);
+    }
+  }
+  CHECK_EQ(live, 1);
+  bool inSnapshot = false;
+  for (const Event& e : g.room.displaySnapshot()) {
+    if (std::holds_alternative<AttJudgingEvent>(e)) inSnapshot = true;
+  }
+  CHECK(inSnapshot);
+}
+
+TEST(live_rating_rules) {
+  JudgingGame g;
+  std::string id = g.idOf("Skydiving");
+  CHECK_EQ(g.room.attRate(g.others()[0], id, "nope", T0), std::string("not the subject"));
+  CHECK_EQ(g.room.attRate(g.subject, "g99", "nope", T0), std::string("invalid mark"));
+  CHECK_EQ(g.room.attRate(g.subject, id, "meh", T0), std::string("invalid mark"));
+  CHECK(g.room.takeOutbox().empty());  // rejected ratings send nothing
+}
+
+TEST(live_rating_updates_everyone_and_can_change) {
+  JudgingGame g;
+  std::string sky = g.idOf("Skydiving");
+  CHECK_EQ(g.room.attRate(g.subject, sky, "nope", T0), std::string(""));
+  CHECK_EQ(g.room.phase(), Phase::AttJudge);  // rating doesn't end judging
+  std::vector<Outgoing> out = g.room.takeOutbox();
+  CHECK_EQ(out.size(), std::size_t(1));
+  CHECK(out.at(0).toPlayerId.empty());
+  AttJudgingEvent live = std::get<AttJudgingEvent>(out.at(0).event);
+  for (const AttJudgingItem& item : live.guesses) {
+    if (item.id == sky) CHECK(item.mark == std::optional<std::string>("nope"));
+    else CHECK(!item.mark.has_value());
+  }
+  g.room.attRate(g.subject, sky, "close", T0);  // changed their mind
+  live = eventsOf<AttJudgingEvent>(g.room.takeOutbox()).at(0);
+  for (const AttJudgingItem& item : live.guesses) {
+    if (item.id == sky) CHECK(item.mark == std::optional<std::string>("close"));
+  }
+}
+
+TEST(live_marks_carry_into_the_result) {
+  JudgingGame g;
+  std::map<std::string, int> before;
+  for (const Player& p : g.room.players()) before[p.id] = p.score;
+  g.room.attRate(g.subject, g.idOf("Sleep all day"), "nailed", T0);
+  g.room.attRate(g.subject, g.idOf("Skydiving"), "close", T0);
+  CHECK_EQ(g.room.attMark(g.subject, {}, T0), std::string(""));  // Done, nothing new
+  std::vector<std::string> o = g.others();
+  CHECK_EQ(g.room.findPlayer(o[0])->score - before[o[0]], 100);
+  CHECK_EQ(g.room.findPlayer(o[1])->score - before[o[1]], 50);
+}
+
+TEST(live_judging_on_rejoin) {
+  JudgingGame g;
+  std::string o0 = g.others()[0];
+  g.room.attRate(g.subject, g.idOf("Skydiving"), "nope", T0);
+  g.room.disconnect(o0, T0);
+  g.room.takeOutbox();
+  for (const JoinResult& p : g.players) {
+    if (p.playerId == o0) g.room.rejoin(p.token, T0);
+  }
+  std::vector<AttJudgingEvent> live = eventsOf<AttJudgingEvent>(g.room.takeOutbox());
+  CHECK_EQ(live.size(), std::size_t(1));
+  bool sawMark = false;
+  if (!live.empty()) {
+    for (const AttJudgingItem& item : live[0].guesses) sawMark = sawMark || item.mark.has_value();
+  }
+  CHECK(sawMark);  // the rejoiner sees the marks so far
+}
+
+TEST(server_live_rating_over_json) {
+  using nlohmann::json;
+  auto msg = [](const std::string& type, json payload) {
+    return json{{"type", type}, {"payload", payload}}.dump();
+  };
+  auto sent = [](const Actions& a, ConnId conn, const std::string& type) {
+    std::vector<json> got;
+    for (const OutgoingText& s : a.sends) {
+      json m = json::parse(s.text);
+      if (s.conn == conn && m["type"] == type) got.push_back(m["payload"]);
+    }
+    return got;
+  };
+  RoomManager m(false, 7);
+  Actions a = m.handleMessage(1, msg("CREATE_ROOM", {{"name", "P1"}}), T0);
+  std::string code = sent(a, 1, "JOINED").at(0)["code"];
+  std::map<std::string, ConnId> connOf;
+  connOf[sent(a, 1, "JOINED").at(0)["playerId"]] = 1;
+  for (ConnId c = 2; c <= 4; ++c) {
+    Actions j = m.handleMessage(c, msg("JOIN_ROOM", {{"code", code}, {"name", "P" + std::to_string(c)}}), T0);
+    connOf[sent(j, c, "JOINED").at(0)["playerId"]] = c;
+  }
+  m.handleMessage(9, msg("WATCH_ROOM", {{"code", code}}), T0);
+  m.handleMessage(1, msg("START_MATCH", json::object()), T0);
+  Actions turn;
+  for (int i = 0; i < 120 && sent(turn, 9, "ATT_SUBJECT").empty(); ++i) {
+    turn = m.handleMessage(1, msg("NEXT", json::object()), T0);
+  }
+  ConnId subject = connOf[sent(turn, 9, "ATT_SUBJECT").at(0)["subjectId"]];
+  m.handleMessage(subject, msg("ATT_CONTINUE", {{"kind", "open"}}), T0);
+  m.handleMessage(subject, msg("ATT_WRITE", {{"text", "Sleeping in"}}), T0);
+  Actions last;
+  for (ConnId c = 1; c <= 4; ++c) {
+    if (c != subject) last = m.handleMessage(c, msg("ATT_WRITE", {{"text", "Guess " + std::to_string(c)}}), T0);
+  }
+  std::vector<json> live = sent(last, 9, "ATT_JUDGING");
+  CHECK_EQ(live.size(), std::size_t(1));  // the display gets the live view
+  if (live.empty()) return;
+  CHECK(live[0]["guesses"][0]["mark"].is_null());
+  CHECK(!live[0]["guesses"][0].contains("playerId"));  // no names
+  std::string id = live[0]["guesses"][0]["id"];
+  CHECK(!sent(m.handleMessage(subject, msg("ATT_RATE", {{"id", id}}), T0), subject, "ERROR").empty());
+  Actions rated = m.handleMessage(subject, msg("ATT_RATE", {{"id", id}, {"mark", "nailed"}}), T0);
+  std::vector<json> after = sent(rated, 9, "ATT_JUDGING");
+  CHECK_EQ(after.size(), std::size_t(1));
+  if (!after.empty()) CHECK_EQ(after[0]["guesses"][0]["mark"], "nailed");
+}

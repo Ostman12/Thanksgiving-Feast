@@ -196,6 +196,17 @@ struct AttJudgeEvent {
   std::vector<AttJudgeItem> guesses;
 };
 
+// ATT_JUDGING: judging live, to everyone. Same order and ids as ATT_JUDGE,
+// with the marks so far. Never names or the subject's answer.
+struct AttJudgingItem {
+  std::string id;
+  std::string text;
+  std::optional<std::string> mark;  // nullopt until rated
+};
+struct AttJudgingEvent {
+  std::vector<AttJudgingItem> guesses;
+};
+
 // One player's prediction. option nullopt = Pass.
 struct AttPrediction {
   std::string playerId;
@@ -230,7 +241,8 @@ struct AwardEvent {
 using Event = std::variant<RoomStateEvent, MatchStartedEvent, PhaseEvent, MatchOverEvent,
                            YourWordEvent, SubmittedEvent, VoteResultEvent, RoundResultEvent,
                            WyrPromptEvent, WyrResultEvent, AttSubjectEvent, AttPreviewEvent,
-                           AttQuestionEvent, AttResultEvent, AwardEvent, AttJudgeEvent>;
+                           AttQuestionEvent, AttResultEvent, AwardEvent, AttJudgeEvent,
+                           AttJudgingEvent>;
 
 struct Outgoing {
   std::string toPlayerId;  // Empty means everyone in the room.

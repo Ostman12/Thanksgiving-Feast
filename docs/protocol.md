@@ -66,6 +66,7 @@ never happen and `awards` (or `match_over` if there are none) follows the last
 | `SUBMIT_CHOICE` | `choice` (`"A"` or `"B"`) | `wyr_choose`, has not submitted. |
 | `ATT_PICK`      | `option` (`"A"`–`"D"`, or `null`) | `att_pick` on a **multiple-choice** question, has not answered this round. From the subject: their real answer (`null` is `ERROR` `"invalid option"`). From anyone else: their prediction, or `null` to Pass. |
 | `ATT_WRITE`     | `text` (string)            | `att_pick` on an **open-ended** question, has not answered this round. After trimming, 1–80 characters (`"invalid answer"` otherwise). From the subject: their real answer. From anyone else: their guess, or `""` to Pass. |
+| `ATT_RATE`      | `id`, `mark` (`"nailed"`, `"close"` or `"nope"`) | `att_judge`, sender is the subject (`"not the subject"`). Marks one guess now (`"invalid mark"` for an unknown id or mark); sending it again for the same id changes the mark. Answered with `ATT_JUDGING` to everyone. Does not end judging. |
 | `ATT_MARK`      | `marks`: [`{id, mark}`], `mark` one of `"nailed"`, `"close"`, `"nope"` | `att_judge`, sender is the subject. `id`s are from `ATT_JUDGE` (`"invalid mark"` for an unknown id or mark). Guesses left out count as `"nope"`. Ends judging. |
 | `ATT_SKIP`      | `{}`                       | `att_choose`, sender is the subject (`"not the subject"`), has a skip left (2 per turn, `"no skips left"`). Shows the subject a new pair of questions. |
 | `ATT_CONTINUE`  | `kind` (`"mc"` or `"open"`) | `att_choose`, sender is the subject. Plays the multiple-choice or the open-ended question on their screen and starts `att_pick`. |
@@ -85,7 +86,9 @@ whole room may contain a word or the impostor's identity before the reveal (exce
 caught impostor in `VOTE_RESULT`), and no one's vote or Would You Rather choice before
 its result message. In Around the Table, no one's pick (the subject's answer or anyone's
 prediction, an open-ended answer or guess) is sent to anyone before `ATT_RESULT`, except
-the anonymous guesses in `ATT_JUDGE` to the subject; the questions a subject skipped are
+the guesses **without names**: to the subject in `ATT_JUDGE`, and to everyone (with the
+marks so far) in `ATT_JUDGING` during judging. Who wrote which guess, and the subject's
+own answer, only go out in `ATT_RESULT`; the questions a subject skipped are
 never sent to anyone but the subject, and there is no host-only or private view of anyone's picks.
 
 | Type | Payload | Sent to |
@@ -105,6 +108,7 @@ never sent to anyone but the subject, and there is no host-only or private view 
 | `ATT_PREVIEW`   | `question`, `options`: [4 strings], `openQuestion`, `skipsLeft` (0–2) | **The subject only.** At the start of `att_choose` and after each `ATT_SKIP`: the multiple-choice question with its options, and the open-ended question. Others only see `PHASE` `att_choose` and the subject's id in `ATT_SUBJECT`. |
 | `ATT_QUESTION`  | `subjectId`, `question`, `open` (bool), `options`: [4 strings, for A to D; empty when `open`] | Everyone, at the start of `att_pick`: the question the subject chose. |
 | `ATT_JUDGE`     | `answer` (the subject's own text), `guesses`: [`{id, text}`] (shuffled, **no names**) | **The subject only**, at the start of `att_judge`. |
+| `ATT_JUDGING`   | `guesses`: [`{id, text, mark}`] (the `ATT_JUDGE` order, **no names**; `mark` `null` until rated) | Everyone, at the start of `att_judge` and after each `ATT_RATE`, so the big screen can show judging live. Never includes the subject's answer or who wrote a guess. |
 | `ATT_RESULT`    | `subjectId`, `open` (bool). Multiple choice: `answer` (`"A"`–`"D"`, or `null` if the subject didn't answer), `predictions`: [`{playerId, option}`] (`option` `null` = passed; players who didn't pick are left out), `perfect` (bool). Open-ended: `answerText` (string, or `null`), `guesses`: [`{playerId, text, mark}`] (`text` `null` = passed, `mark` `null` for a pass). Both: `points`: [`{playerId, delta}`] | Everyone, entering `att_reveal`. |
 | `AWARD`         | `index` (1-based), `total`, `id`, `title`, `description`, `playerIds` (winners; ties share), `points` (75 each) | Everyone, on each step of `awards`. The winners' scores go up by `points` at the same time (`ROOM_STATE` follows). |
 | `MATCH_OVER`    | `winnerIds` (list; ties are co-champions), `leaderboard`: [`{playerId, name, score}`] sorted high to low, `awards`: [`{id, title, playerIds}`] (every award given this match, for the final screen; empty after End match) | Everyone. |
@@ -118,7 +122,8 @@ Scores live in `ROOM_STATE.players[].score`; there is no separate `SCORES` messa
    has a saved token. On `ERROR`, it clears the token and shows the join screen.
 3. The server answers `REJOIN` with `JOINED`, `ROOM_STATE`, the current `PHASE`, and any
    messages the player needs to rebuild the current screen (`YOUR_WORD`, `VOTE_RESULT`,
-   `WYR_PROMPT`, `ATT_SUBJECT`, `ATT_PREVIEW` and `ATT_JUDGE` (subject only), `ATT_QUESTION`, `SUBMITTED`,
+   `WYR_PROMPT`, `ATT_SUBJECT`, `ATT_PREVIEW` and `ATT_JUDGE` (subject only), `ATT_QUESTION`,
+   `ATT_JUDGING`, `SUBMITTED`,
    `AWARD`, results), still respecting the secrecy
    rules above. A player's own pick is not sent back to them before the reveal.
 4. If the player has an open socket already, the old socket is closed and replaced.
@@ -133,7 +138,7 @@ opens `/display`, enters the room code, and sends `WATCH_ROOM`.
 
 1. The server answers with `ROOM_STATE`, the current `PHASE`, and any room-wide messages
    needed to rebuild the current screen (`VOTE_RESULT`, `WYR_PROMPT`, `ATT_SUBJECT`,
-   `ATT_QUESTION`, `SUBMITTED`, `AWARD`, results). It never
+   `ATT_QUESTION`, `ATT_JUDGING`, `SUBMITTED`, `AWARD`, results). It never
    receives `JOINED`, `YOUR_WORD`, or anything else marked **bold** above.
 2. After that, it receives every message sent to "Everyone".
 3. A display is not a player. It has no id, no token, and no score, and it does not count

@@ -173,9 +173,12 @@ Each round:
    subject's included, until the reveal.
 4. **Judging (open-ended only, 60 s).** The subject privately sees every guess,
    **shuffled and without names**, and marks each one ✅ **Nailed it**, 👌 **Close**, or
-   ❌ **Not quite**, then taps Done. Everyone else sees "Alex is judging…". Guesses still
-   unmarked when the time runs out (or the host taps Next) count as Not quite. Skipped if
-   nobody guessed, or if the subject didn't answer.
+   ❌ **Not quite**, then taps Done. Everyone else sees "Alex is judging…", and **the big
+   screen shows the guesses live, without names**, each mark appearing as the subject taps
+   it (they can change a mark until Done). The subject's own answer and who wrote what
+   stay hidden until the reveal. Guesses still unmarked when the time runs out (or the
+   host taps Next) count as Not quite. Skipped if nobody guessed, or if the subject didn't
+   answer.
 5. **Reveal.** Everyone sees the subject's answer, every player's prediction or guess (or
    pass) with their name, who was right (or the subject's marks), and points. The subject
    can explain their answer out loud, especially if it surprised everyone.

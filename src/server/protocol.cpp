@@ -160,6 +160,14 @@ json toJson(const AttResultEvent& e) {
                                 {"points", pointsToJson(e.points)}});
 }
 
+json toJson(const AttJudgingEvent& e) {
+  json guesses = json::array();
+  for (const AttJudgingItem& g : e.guesses) {
+    guesses.push_back({{"id", g.id}, {"text", g.text}, {"mark", orNull(g.mark)}});
+  }
+  return message("ATT_JUDGING", {{"guesses", guesses}});
+}
+
 json toJson(const AttJudgeEvent& e) {
   json guesses = json::array();
   for (const AttJudgeItem& g : e.guesses) guesses.push_back({{"id", g.id}, {"text", g.text}});

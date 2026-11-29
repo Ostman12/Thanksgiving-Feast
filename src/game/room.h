@@ -137,6 +137,9 @@ class Room {
   // ATT_WRITE (open-ended). Empty after trimming = Pass (not for the subject).
   std::string attWrite(const std::string& playerId, const std::string& rawText,
                        std::int64_t nowMs);
+  // ATT_RATE (the subject, judging): mark one guess now, shown live to everyone.
+  std::string attRate(const std::string& playerId, const std::string& guessId,
+                      const std::string& mark, std::int64_t nowMs);
   // ATT_MARK (the subject, judging). (guess id, mark) pairs; missing ids count as "nope".
   std::string attMark(const std::string& playerId,
                       const std::vector<std::pair<std::string, std::string>>& marks,
@@ -208,6 +211,8 @@ class Room {
   void startAttPick(std::int64_t nowMs);
   void finishAttAnswers(std::int64_t nowMs);
   void startAttJudge(std::int64_t nowMs);
+  AttJudgingEvent attJudgingEvent() const;
+  AttGuess* attGuessById(const std::string& guessId);
   void finishAttRound(std::int64_t nowMs);
   std::size_t pickAttOpenQuestion();
   void attOnDisconnect(std::int64_t nowMs);

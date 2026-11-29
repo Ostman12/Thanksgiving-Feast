@@ -237,7 +237,47 @@ void Room::startAttJudge(std::int64_t nowMs) {
   }
   att_.judge = judge;
   emit(judge, att_.subjectId);
+  emit(attJudgingEvent());  // the big screen shows the guesses, unnamed, as they're rated
   enterPhase(Phase::AttJudge, nowMs);
+}
+
+// The guess behind a judging id ("g2"), or nullptr.
+AttGuess* Room::attGuessById(const std::string& guessId) {
+  for (const auto& [id, guesser] : att_.judgeIds) {
+    if (id != guessId) continue;
+    for (AttGuess& w : att_.writes) {
+      if (w.playerId == guesser) return &w;
+    }
+  }
+  return nullptr;
+}
+
+// ATT_JUDGING: the ATT_JUDGE order with the marks so far. No names, no answer.
+AttJudgingEvent Room::attJudgingEvent() const {
+  AttJudgingEvent live;
+  if (!att_.judge) return live;
+  for (const AttJudgeItem& item : att_.judge->guesses) {
+    std::optional<std::string> mark;
+    for (const auto& [id, guesser] : att_.judgeIds) {
+      if (id != item.id) continue;
+      for (const AttGuess& w : att_.writes) {
+        if (w.playerId == guesser) mark = w.mark;
+      }
+    }
+    live.guesses.push_back({item.id, item.text, mark});
+  }
+  return live;
+}
+
+std::string Room::attRate(const std::string& playerId, const std::string& guessId,
+                          const std::string& mark, std::int64_t /*nowMs*/) {
+  if (phase_ != Phase::AttJudge) return "wrong phase";
+  if (playerId != att_.subjectId) return "not the subject";
+  AttGuess* guess = attGuessById(guessId);
+  if (guess == nullptr || !isAttMark(mark)) return "invalid mark";
+  guess->mark = mark;
+  emit(attJudgingEvent());
+  return "";
 }
 
 std::string Room::attMark(const std::string& playerId,
@@ -251,12 +291,7 @@ std::string Room::attMark(const std::string& playerId,
     if (!known || !isAttMark(mark)) return "invalid mark";
   }
   for (const auto& [id, mark] : marks) {
-    for (const auto& [judgeId, guesser] : att_.judgeIds) {
-      if (judgeId != id) continue;
-      for (AttGuess& w : att_.writes) {
-        if (w.playerId == guesser) w.mark = mark;
-      }
-    }
+    if (AttGuess* guess = attGuessById(id)) guess->mark = mark;
   }
   advance(nowMs);  // -> finishAttRound
   return "";
@@ -348,6 +383,7 @@ void Room::attCatchUp(const std::string& playerId) {
   if (att_.question) emit(*att_.question, playerId);
   if (phase_ == Phase::AttPick) emit(SubmittedEvent{attPickerIds()}, playerId);
   if (phase_ == Phase::AttJudge && playerId == att_.subjectId && att_.judge) emit(*att_.judge, playerId);
+  if (phase_ == Phase::AttJudge) emit(attJudgingEvent(), playerId);
   if (phase_ == Phase::AttReveal && att_.result) emit(*att_.result, playerId);
 }
 
@@ -357,6 +393,7 @@ void Room::attSnapshot(std::vector<Event>& events) const {
   events.push_back(attSubjectEvent());
   if (att_.question) events.push_back(*att_.question);
   if (phase_ == Phase::AttPick) events.push_back(SubmittedEvent{attPickerIds()});
+  if (phase_ == Phase::AttJudge) events.push_back(attJudgingEvent());
   if (phase_ == Phase::AttReveal && att_.result) events.push_back(*att_.result);
 }
 
