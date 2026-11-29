@@ -126,7 +126,7 @@ TEST(att_starts_after_wyr_with_a_subject_and_private_preview) {
 
   std::vector<AttSubjectEvent> subj = eventsOf<AttSubjectEvent>(roomWide(g.events));
   CHECK_EQ(subj.size(), std::size_t(1));
-  if (!subj.empty()) CHECK_EQ(subj[0].total, 8);  // 2 turns x 4 players
+  if (!subj.empty()) CHECK_EQ(subj[0].total, 4 * kAttTurnsPerPlayer);
 
   int previews = 0;
   for (const Outgoing& o : g.events) {
@@ -198,11 +198,13 @@ TEST(att_pick_validation) {
   AttGame g(4);
   CHECK_EQ(g.room.attPick(g.subject, 'A', T0), std::string("wrong phase"));  // still choosing
   g.room.attContinue(g.subject, false, T0);
-  CHECK_EQ(g.room.attPick(g.subject, std::nullopt, T0), std::string("invalid option"));  // no pass
+  // rules.md: no Pass, for the subject or anyone else.
+  CHECK_EQ(g.room.attPick(g.subject, std::nullopt, T0), std::string("invalid option"));
+  CHECK_EQ(g.room.attPick(g.others()[0], std::nullopt, T0), std::string("invalid option"));
   CHECK_EQ(g.room.attPick(g.others()[0], 'E', T0), std::string("invalid option"));
   CHECK_EQ(g.room.attPick("p999", 'A', T0), std::string("not in a room"));
-  CHECK_EQ(g.room.attPick(g.others()[0], std::nullopt, T0), std::string(""));  // Pass
-  CHECK_EQ(g.room.attPick(g.others()[0], 'A', T0), std::string("already submitted"));
+  CHECK_EQ(g.room.attPick(g.others()[0], 'A', T0), std::string(""));
+  CHECK_EQ(g.room.attPick(g.others()[0], 'B', T0), std::string("already submitted"));
 }
 
 TEST(att_picks_stay_secret_until_reveal) {
@@ -234,7 +236,7 @@ TEST(att_round_scores_and_reveals) {
   g.room.attPick(g.subject, 'B', T0);
   g.room.attPick(o[0], 'B', T0);
   g.room.attPick(o[1], 'A', T0);
-  g.room.attPick(o[2], std::nullopt, T0);  // pass
+  g.room.attPick(o[2], 'C', T0);
   std::vector<AttResultEvent> r = eventsOf<AttResultEvent>(g.room.takeOutbox());
   CHECK_EQ(r.size(), std::size_t(1));
   if (r.empty()) return;
@@ -276,10 +278,10 @@ TEST(att_subject_away_no_answer_nobody_scores) {
 
 // rules.md: two turns each, everyone's first before anyone's second, and
 // never the same subject twice in a row.
-TEST(att_everyone_is_subject_twice) {
+TEST(att_everyone_gets_all_their_turns) {
   AttGame g(4);
   std::vector<std::string> order = {g.subject};
-  for (int round = 2; round <= 8; ++round) {
+  for (int round = 2; round <= 4 * kAttTurnsPerPlayer; ++round) {
     g.room.next(g.room.hostId(), T0);  // choose -> pick
     g.room.next(g.room.hostId(), T0);  // pick -> reveal
     g.room.next(g.room.hostId(), T0);  // reveal -> next subject
@@ -291,7 +293,12 @@ TEST(att_everyone_is_subject_twice) {
   std::map<std::string, int> turns;
   for (const std::string& id : order) ++turns[id];
   CHECK_EQ(turns.size(), std::size_t(4));
-  for (const auto& [id, n] : turns) CHECK_EQ(n, 2);
+  for (const auto& [id, n] : turns) CHECK_EQ(n, kAttTurnsPerPlayer);
+  // Turns go round evenly: after every 4 rounds, everyone has had the same number.
+  for (std::size_t end = 4; end <= order.size(); end += 4) {
+    std::set<std::string> block(order.begin() + static_cast<long>(end) - 4, order.begin() + static_cast<long>(end));
+    CHECK_EQ(block.size(), std::size_t(4));
+  }
   std::set<std::string> firstHalf(order.begin(), order.begin() + 4);
   CHECK_EQ(firstHalf.size(), std::size_t(4));  // first turns all come first
   for (std::size_t i = 1; i < order.size(); ++i) CHECK(order[i] != order[i - 1]);
@@ -326,7 +333,7 @@ TEST(att_still_away_at_the_end_is_skipped) {
   g.room.disconnect(away, T0 + 1);
   // Everyone connected takes both turns; the away player's are skipped.
   int rounds = 1;
-  for (int i = 0; i < 60 && g.room.game() == Game::Att; ++i) {
+  for (int i = 0; i < 1000 && g.room.game() == Game::Att; ++i) {
     g.room.next(g.room.hostId(), T0 + 30'000);
     if (g.room.phase() == Phase::AttChoose) {
       g.read(g.room.takeOutbox());
@@ -334,7 +341,7 @@ TEST(att_still_away_at_the_end_is_skipped) {
       ++rounds;
     }
   }
-  CHECK_EQ(rounds, 8);  // 4 connected players x 2, out of 10
+  CHECK_EQ(rounds, 4 * kAttTurnsPerPlayer);  // only the 4 connected players' turns
   CHECK(g.room.phase() == Phase::Awards || g.room.phase() == Phase::MatchOver);
 }
 
@@ -371,7 +378,7 @@ TEST(att_flag_off_leaves_game_3_out) {
   room.startMatch(ps[0].playerId, T0);
   std::vector<MatchStartedEvent> started = eventsOf<MatchStartedEvent>(room.takeOutbox());
   CHECK(!started.empty() && started[0].attRounds == 0);
-  for (int i = 0; i < 60 && room.phase() != Phase::MatchOver; ++i) {
+  for (int i = 0; i < 1000 && room.phase() != Phase::MatchOver; ++i) {
     room.next(room.hostId(), T0);
     CHECK(room.game() != Game::Att);
   }

@@ -144,8 +144,9 @@ std::string Room::attPick(const std::string& playerId, std::optional<char> optio
   if (phase_ != Phase::AttPick || att_.open) return "wrong phase";
   if (findPlayer(playerId) == nullptr) return "not in a room";
   if (contains(attPickerIds(), playerId)) return "already submitted";
-  if (option && (*option < 'A' || *option > 'D')) return "invalid option";
-  if (!option && playerId == att_.subjectId) return "invalid option";  // the subject can't pass
+  // rules.md: no Pass, for anyone. (nullopt stays possible in the data only
+  // because the pure scoring in att.cpp still handles it.)
+  if (!option || *option < 'A' || *option > 'D') return "invalid option";
 
   att_.picks.push_back({playerId, option});
   emit(SubmittedEvent{attPickerIds()});
@@ -160,8 +161,7 @@ std::string Room::attWrite(const std::string& playerId, const std::string& rawTe
   if (contains(attPickerIds(), playerId)) return "already submitted";
   std::string text = trimWhitespace(rawText);
   std::size_t length = utf8Length(text);
-  if (length > kAttMaxTextLength) return "invalid answer";
-  if (length == 0 && playerId == att_.subjectId) return "invalid answer";  // the subject can't pass
+  if (length == 0 || length > kAttMaxTextLength) return "invalid answer";  // no Pass
 
   AttGuess write{playerId, std::nullopt, std::nullopt};
   if (length > 0) write.text = text;

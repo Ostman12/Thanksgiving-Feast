@@ -662,8 +662,7 @@ function renderAttPick() {
     // The input itself is fixed in index.html; only the words around it change.
     fill('att-pick-body', header,
       el('p', { class: 'step' }, iAmSubject() ? 'Type your real answer:' : `What would ${subjectName()} say?`));
-    $('att-write').hidden = false;
-    $('att-pass-btn').hidden = iAmSubject();  // the subject can't pass
+    $('att-write').hidden = false;  // rules.md: no Pass, everyone answers
     return;
   }
   const pick = (option) => {
@@ -677,8 +676,8 @@ function renderAttPick() {
   fill('att-pick-body', header,
     el('p', { class: 'step' }, iAmSubject() ? 'Pick your real answer:' : `What would ${subjectName()} pick?`),
     el('div', { class: 'choices' }, LETTERS.map((l, i) =>
-      el('button', { class: 'btn option', 'data-att': l, onclick: () => pick(l) }, el('b', {}, `${l}. `), q.options[i]))),
-    iAmSubject() ? null : el('button', { class: 'btn subtle', 'data-att': 'pass', onclick: () => pick(null) }, 'Pass'));
+      el('button', { class: 'btn option', 'data-att': l, onclick: () => pick(l) }, el('b', {}, `${l}. `), q.options[i]))));
+  // rules.md: no Pass button, everyone answers.
 }
 
 // Open-ended step 4: the subject marks every guess (shuffled, no names).
@@ -850,7 +849,7 @@ function sendWrite(text) {
 $('att-write-btn').addEventListener('click', () => {
   const text = $('att-write-input').value.trim();
   if (!text) {
-    Feast.toast(iAmSubject() ? 'Type your answer first' : 'Type a guess, or tap Pass');
+    Feast.toast(iAmSubject() ? 'Type your answer first' : 'Type your guess first');
     return;
   }
   sendWrite(text);
@@ -858,7 +857,6 @@ $('att-write-btn').addEventListener('click', () => {
 $('att-write-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') $('att-write-btn').click();
 });
-$('att-pass-btn').addEventListener('click', () => sendWrite(''));
 
 $('avatar-done').addEventListener('click', () => {
   state.editingAvatar = false;  // client only: the avatar was already saved on each tap

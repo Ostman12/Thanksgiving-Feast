@@ -221,8 +221,8 @@ TEST(server_json_shapes) {
   json started = ofType(to(a, 2), "MATCH_STARTED").at(0)["payload"];
   CHECK_EQ(started["games"], json::array({"mystery", "wyr", "att"}));
   CHECK_EQ(started["rounds"]["mystery"], 3);
-  CHECK_EQ(started["rounds"]["wyr"], 8);
-  CHECK_EQ(started["rounds"]["att"], 8);  // two turns per player
+  CHECK_EQ(started["rounds"]["wyr"], kWyrRounds);
+  CHECK_EQ(started["rounds"]["att"], 4 * kAttTurnsPerPlayer);  // turns per player x 4
   json phase = ofType(to(a, 2), "PHASE").at(0)["payload"];
   CHECK_EQ(phase["game"], "mystery");
   CHECK_EQ(phase["phase"], "mystery_discuss");
@@ -392,7 +392,7 @@ namespace {
 // Host presses Next until `type` arrives on connection `watch`. Returns that batch.
 Actions nextUntilMessage(Lobby& l, const std::string& type, ConnId watch) {
   Actions a;
-  for (int i = 0; i < 120; ++i) {
+  for (int i = 0; i < 1000; ++i) {
     a = l.m.handleMessage(1, msg("NEXT"), T0);
     if (!ofType(to(a, watch), type).empty()) return a;
   }
@@ -417,7 +417,7 @@ TEST(server_att_over_json) {
   CHECK_EQ(subj.size(), std::size_t(1));
   if (subj.empty()) return;
   std::string subjectId = subj[0]["payload"]["subjectId"];
-  CHECK_EQ(subj[0]["payload"]["total"], 8);
+  CHECK_EQ(subj[0]["payload"]["total"], 4 * kAttTurnsPerPlayer);
   ConnId subject = connOf(l, subjectId);
   ConnId other = subject == 1 ? 2 : 1;
 
@@ -451,26 +451,25 @@ TEST(server_att_over_json) {
   CHECK_EQ(errorReason(l.m.handleMessage(subject, msg("ATT_PICK", {{"option", nullptr}}), T0), subject),
            std::string("invalid option"));
 
-  // Everyone picks; one passes.
+  // No Pass (rules.md): null from anyone is refused.
+  CHECK_EQ(errorReason(l.m.handleMessage(other, msg("ATT_PICK", {{"option", nullptr}}), T0), other),
+           std::string("invalid option"));
+
+  // Everyone picks.
   l.m.handleMessage(subject, msg("ATT_PICK", {{"option", "B"}}), T0);
   Actions last;
   for (ConnId c = 1; c <= 4; ++c) {
     if (c == subject) continue;
-    json option = c == other ? json(nullptr) : json("B");
-    last = l.m.handleMessage(c, msg("ATT_PICK", {{"option", option}}), T0);
+    last = l.m.handleMessage(c, msg("ATT_PICK", {{"option", "B"}}), T0);
   }
   std::vector<json> result = ofType(to(last, 9), "ATT_RESULT");
   CHECK_EQ(result.size(), std::size_t(1));
   if (result.empty()) return;
   json r = result[0]["payload"];
   CHECK_EQ(r["answer"], "B");
-  CHECK_EQ(r["perfect"], true);  // 2 predictions, both right; the pass doesn't spoil it
+  CHECK_EQ(r["perfect"], true);  // 3 predictions, all right
   CHECK_EQ(r["predictions"].size(), std::size_t(3));
-  bool sawPass = false;
-  for (const json& p : r["predictions"]) {
-    if (p["playerId"] == l.playerIds[other]) sawPass = p["option"].is_null();
-  }
-  CHECK(sawPass);
+  for (const json& p : r["predictions"]) CHECK_EQ(p["option"], "B");
 }
 
 TEST(server_awards_over_json) {

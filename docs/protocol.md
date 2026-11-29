@@ -46,7 +46,7 @@ don't, or `mystery_vote` ends while they are still away, the round is void
 void reveal replays the **same** `round` number with new words and a new impostor.
 
 Game `att` is Around the Table (rules.md, Game 3). Its `PHASE.round` is the round number,
-two turns per player. In `awards`, `PHASE.game` is `null` and `PHASE.round` is the award
+six turns per player. In `awards`, `PHASE.game` is `null` and `PHASE.round` is the award
 being shown (1-based); `END_MATCH` skips `awards` and goes straight to `match_over`. When the server runs with `--no-around-the-table`, the `att` phases
 never happen and `awards` (or `match_over` if there are none) follows the last
 `wyr_reveal`.
@@ -64,8 +64,8 @@ never happen and `awards` (or `match_over` if there are none) follows the last
 | `CAST_VOTE`     | `targetId` (string or `null`) | `mystery_vote`, sender is in the round, has not voted. `null` means Skip. A string must be a player in the round who is not the sender. |
 | `GUESS_WORD`    | `word`                     | `mystery_discuss` (a steal) or `mystery_guess` (final guess), sender is the impostor, has not guessed this round. Word is 1–30 characters after trimming. No `SUBMITTED` is sent for it (it would name the impostor). |
 | `SUBMIT_CHOICE` | `choice` (`"A"` or `"B"`) | `wyr_choose`, has not submitted. |
-| `ATT_PICK`      | `option` (`"A"`–`"D"`, or `null`) | `att_pick` on a **multiple-choice** question, has not answered this round. From the subject: their real answer (`null` is `ERROR` `"invalid option"`). From anyone else: their prediction, or `null` to Pass. |
-| `ATT_WRITE`     | `text` (string)            | `att_pick` on an **open-ended** question, has not answered this round. After trimming, 1–80 characters (`"invalid answer"` otherwise). From the subject: their real answer. From anyone else: their guess, or `""` to Pass. |
+| `ATT_PICK`      | `option` (`"A"`–`"D"`) | `att_pick` on a **multiple-choice** question, has not answered this round. From the subject: their real answer. From anyone else: their prediction. Anything else, `null` included, is `ERROR` `"invalid option"` (there is no Pass). |
+| `ATT_WRITE`     | `text` (string)            | `att_pick` on an **open-ended** question, has not answered this round. After trimming, 1–80 characters (`"invalid answer"` otherwise, empty included: there is no Pass). From the subject: their real answer. From anyone else: their guess. |
 | `ATT_RATE`      | `id`, `mark` (`"nailed"`, `"close"` or `"nope"`) | `att_judge`, sender is the subject (`"not the subject"`). Marks one guess now (`"invalid mark"` for an unknown id or mark); sending it again for the same id changes the mark. Answered with `ATT_JUDGING` to everyone. Does not end judging. |
 | `ATT_MARK`      | `marks`: [`{id, mark}`], `mark` one of `"nailed"`, `"close"`, `"nope"` | `att_judge`, sender is the subject. `id`s are from `ATT_JUDGE` (`"invalid mark"` for an unknown id or mark). Guesses left out count as `"nope"`. Ends judging. |
 | `ATT_SKIP`      | `{}`                       | `att_choose`, sender is the subject (`"not the subject"`), has a skip left (2 per turn, `"no skips left"`). Shows the subject a new pair of questions. |
@@ -96,7 +96,7 @@ never sent to anyone but the subject, and there is no host-only or private view 
 | `JOINED`        | `playerId`, `token`, `code` | **The joining player only.** Reply to `CREATE_ROOM`, `JOIN_ROOM`, `REJOIN`. Client stores `code` and `token` in `localStorage`. |
 | `ROOM_STATE`    | `code`, `hostId`, `phase`, `testMode`, `players`: [`{id, name, score, connected, avatar: {emoji, color, accessory}}`] | Everyone in the room, on any change to players, host, phase, or scores. |
 | `ERROR`         | `reason` (human-readable string) | The sender only. |
-| `MATCH_STARTED` | `games`: `["mystery", "wyr", "att"]`, `rounds`: `{mystery: 3, wyr: 8, att: N}` where N is 2 × the number of players when the match starts (clients show "round x of y" from these) (without `"att"` / `att` under `--no-around-the-table`) | Everyone. |
+| `MATCH_STARTED` | `games`: `["mystery", "wyr", "att"]`, `rounds`: `{mystery: 3, wyr: 24, att: N}` where N is 6 × the number of players when the match starts (clients show "round x of y" from these) (without `"att"` / `att` under `--no-around-the-table`) | Everyone. |
 | `PHASE`         | `game`, `phase`, `round` (1-based), `deadline` (ms timestamp, or `null`) | Everyone. |
 | `YOUR_WORD`     | `word`, `isImpostor` | **That player only.** At round start, and again on `REJOIN` during a running round. |
 | `SUBMITTED`     | `playerIds`: ids who have acted in the current phase | Everyone, after each accepted vote/guess/choice/pick. Ids only, never content. |
@@ -109,7 +109,7 @@ never sent to anyone but the subject, and there is no host-only or private view 
 | `ATT_QUESTION`  | `subjectId`, `question`, `open` (bool), `options`: [4 strings, for A to D; empty when `open`] | Everyone, at the start of `att_pick`: the question the subject chose. |
 | `ATT_JUDGE`     | `answer` (the subject's own text), `guesses`: [`{id, text}`] (shuffled, **no names**) | **The subject only**, at the start of `att_judge`. |
 | `ATT_JUDGING`   | `guesses`: [`{id, text, mark}`] (the `ATT_JUDGE` order, **no names**; `mark` `null` until rated) | Everyone, at the start of `att_judge` and after each `ATT_RATE`, so the big screen can show judging live. Never includes the subject's answer or who wrote a guess. |
-| `ATT_RESULT`    | `subjectId`, `open` (bool). Multiple choice: `answer` (`"A"`–`"D"`, or `null` if the subject didn't answer), `predictions`: [`{playerId, option}`] (`option` `null` = passed; players who didn't pick are left out), `perfect` (bool). Open-ended: `answerText` (string, or `null`), `guesses`: [`{playerId, text, mark}`] (`text` `null` = passed, `mark` `null` for a pass). Both: `points`: [`{playerId, delta}`] | Everyone, entering `att_reveal`. |
+| `ATT_RESULT`    | `subjectId`, `open` (bool). Multiple choice: `answer` (`"A"`–`"D"`, or `null` if the subject didn't answer), `predictions`: [`{playerId, option}`] (players who didn't pick are left out), `perfect` (bool). Open-ended: `answerText` (string, or `null`), `guesses`: [`{playerId, text, mark}`] (players who didn't write are left out; `mark` `null` if the subject didn't answer). Both: `points`: [`{playerId, delta}`] | Everyone, entering `att_reveal`. |
 | `AWARD`         | `index` (1-based), `total`, `id`, `title`, `description`, `playerIds` (winners; ties share), `points` (75 each) | Everyone, on each step of `awards`. The winners' scores go up by `points` at the same time (`ROOM_STATE` follows). |
 | `MATCH_OVER`    | `winnerIds` (list; ties are co-champions), `leaderboard`: [`{playerId, name, score}`] sorted high to low, `awards`: [`{id, title, playerIds}`] (every award given this match, for the final screen; empty after End match) | Everyone. |
 

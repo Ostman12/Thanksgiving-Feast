@@ -44,9 +44,9 @@ inline std::vector<std::string> nonImpostors(const std::vector<Outgoing>& out) {
   return ids;
 }
 
-// Host presses Next until the room reaches `phase`, at most 50 times.
+// Host presses Next until the room reaches `phase`, at most 1000 times.
 inline void nextUntil(Setup& s, Phase phase) {
-  for (int i = 0; i < 50 && s.room.phase() != phase; ++i) s.room.next(s.room.hostId(), T0);
+  for (int i = 0; i < 1000 && s.room.phase() != phase; ++i) s.room.next(s.room.hostId(), T0);
 }
 
 }  // namespace testhelp

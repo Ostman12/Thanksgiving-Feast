@@ -153,7 +153,7 @@ const Feast = (() => {
   function roundsOf(game) {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(ROUNDS_KEY)) || {}; } catch (e) { saved = {}; }
-    const defaults = { mystery: 3, wyr: 8 };
+    const defaults = { mystery: 3, wyr: 24 };
     return saved[game] || defaults[game] || '?';
   }
 

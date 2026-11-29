@@ -142,7 +142,7 @@ TEST(open_write_validation) {
   CHECK_EQ(g.room.attWrite(o[0], std::string(81, 'x'), T0), std::string("invalid answer"));
   CHECK_EQ(g.room.attWrite(o[0], std::string(80, 'x'), T0), std::string(""));
   CHECK_EQ(g.room.attWrite(o[0], "again", T0), std::string("already submitted"));
-  CHECK_EQ(g.room.attWrite(o[1], "", T0), std::string(""));  // pass
+  CHECK_EQ(g.room.attWrite(o[1], "", T0), std::string("invalid answer"));  // no Pass
 }
 
 TEST(open_writes_stay_secret) {
@@ -161,9 +161,9 @@ TEST(open_judging_is_private_shuffled_and_anonymous) {
   std::vector<std::string> o = g.others();
   g.room.attWrite(g.subject, "Sleeping in", T0);
   g.room.attWrite(o[0], "Gaming all day", T0);
-  g.room.attWrite(o[1], "Sleep", T0);
+  g.room.disconnect(o[2], T0);  // not answering doesn't hold up judging
   g.room.takeOutbox();
-  g.room.attWrite(o[2], "", T0);  // pass, and the last one: judging starts
+  g.room.attWrite(o[1], "Sleep", T0);  // the last one: judging starts
   CHECK_EQ(g.room.phase(), Phase::AttJudge);
   CHECK(g.room.deadlineMs() == std::optional<std::int64_t>(T0 + 60'000));
   std::vector<Outgoing> out = g.room.takeOutbox();
@@ -173,7 +173,7 @@ TEST(open_judging_is_private_shuffled_and_anonymous) {
       ++judges;
       CHECK_EQ(o2.toPlayerId, g.subject);  // never room-wide
       CHECK_EQ(j->answer, std::string("Sleeping in"));
-      CHECK_EQ(j->guesses.size(), std::size_t(2));  // the pass is left out
+      CHECK_EQ(j->guesses.size(), std::size_t(2));  // only actual guesses
       std::set<std::string> texts;
       for (const AttJudgeItem& item : j->guesses) {
         texts.insert(item.text);
@@ -247,7 +247,7 @@ TEST(open_nobody_guessed_skips_judging) {
   OpenGame g;
   g.goOpen();
   g.room.attWrite(g.subject, "Sleeping in", T0);
-  for (const std::string& id : g.others()) g.room.attWrite(id, "", T0);  // all pass
+  g.room.tick(T0 + 60'000);  // nobody else wrote anything in time
   CHECK_EQ(g.room.phase(), Phase::AttReveal);
 }
 
@@ -293,13 +293,17 @@ TEST(open_nailed_counts_for_mind_reader) {
   std::vector<std::string> o = g.others();
   g.room.attWrite(g.subject, "Sleeping in", T0);
   g.room.attWrite(o[0], "Sleeping in", T0);
-  g.room.attWrite(o[1], "", T0);
-  g.room.attWrite(o[2], "", T0);
+  g.room.attWrite(o[1], "Pizza", T0);
+  g.room.attWrite(o[2], "Tacos", T0);
   AttJudgeEvent j = eventsOf<AttJudgeEvent>(g.room.takeOutbox()).at(0);
-  g.room.attMark(g.subject, {{j.guesses.at(0).id, "nailed"}}, T0);
+  std::string sleepId;
+  for (const AttJudgeItem& item : j.guesses) {
+    if (item.text == "Sleeping in") sleepId = item.id;
+  }
+  g.room.attMark(g.subject, {{sleepId, "nailed"}}, T0);  // the others stay unmarked: nope
   // Skip ahead to the awards.
   g.room.takeOutbox();
-  for (int i = 0; i < 40 && g.room.phase() != Phase::MatchOver; ++i) {
+  for (int i = 0; i < 1000 && g.room.phase() != Phase::MatchOver; ++i) {
     g.room.next(g.room.hostId(), T0);
   }
   std::vector<MatchOverEvent> over = eventsOf<MatchOverEvent>(g.room.takeOutbox());
@@ -339,7 +343,7 @@ TEST(server_open_round_over_json) {
   m.handleMessage(9, msg("WATCH_ROOM", {{"code", code}}), T0);
   m.handleMessage(1, msg("START_MATCH", json::object()), T0);
   Actions turn;
-  for (int i = 0; i < 40 && sent(turn, 9, "ATT_SUBJECT").empty(); ++i) {
+  for (int i = 0; i < 1000 && sent(turn, 9, "ATT_SUBJECT").empty(); ++i) {
     turn = m.handleMessage(1, msg("NEXT", json::object()), T0);
   }
   ConnId subject = connOf[sent(turn, 9, "ATT_SUBJECT").at(0)["subjectId"]];
@@ -378,7 +382,7 @@ TEST(server_open_round_over_json) {
 // ================================================================ live judging (ATT_RATE / ATT_JUDGING)
 
 namespace {
-// An open round written and waiting for judging: subject answers, two guess, one passes.
+// An open round written and waiting for judging: subject answers, two guess, one is away.
 struct JudgingGame : OpenGame {
   AttJudgeEvent judge;
   std::vector<Outgoing> startEvents;
@@ -387,9 +391,9 @@ struct JudgingGame : OpenGame {
     std::vector<std::string> o = others();
     room.attWrite(subject, "Sleeping in", T0);
     room.attWrite(o[0], "Sleep all day", T0);
-    room.attWrite(o[1], "Skydiving", T0);
+    room.disconnect(o[2], T0);
     room.takeOutbox();
-    room.attWrite(o[2], "", T0);
+    room.attWrite(o[1], "Skydiving", T0);  // the last connected guess: judging starts
     startEvents = room.takeOutbox();
     judge = eventsOf<AttJudgeEvent>(startEvents).at(0);
   }
@@ -510,7 +514,7 @@ TEST(server_live_rating_over_json) {
   m.handleMessage(9, msg("WATCH_ROOM", {{"code", code}}), T0);
   m.handleMessage(1, msg("START_MATCH", json::object()), T0);
   Actions turn;
-  for (int i = 0; i < 120 && sent(turn, 9, "ATT_SUBJECT").empty(); ++i) {
+  for (int i = 0; i < 1000 && sent(turn, 9, "ATT_SUBJECT").empty(); ++i) {
     turn = m.handleMessage(1, msg("NEXT", json::object()), T0);
   }
   ConnId subject = connOf[sent(turn, 9, "ATT_SUBJECT").at(0)["subjectId"]];

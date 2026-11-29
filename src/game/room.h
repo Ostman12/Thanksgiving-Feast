@@ -37,7 +37,7 @@ constexpr std::size_t kMinPlayersToStartTestMode = 2;
 constexpr std::size_t kMinConnectedToPlay = 3;  // Fewer at a round start pauses.
 constexpr std::size_t kMinConnectedToPlayTestMode = 2;
 constexpr int kMysteryRounds = 3;
-constexpr int kWyrRounds = 8;
+constexpr int kWyrRounds = 24;
 
 constexpr std::int64_t kDiscussMs = 100'000;
 constexpr std::int64_t kVoteMs = 45'000;
@@ -131,10 +131,10 @@ class Room {
   // open: play the open-ended question instead of the multiple-choice one.
   std::string attSkip(const std::string& playerId, std::int64_t nowMs);
   std::string attContinue(const std::string& playerId, bool open, std::int64_t nowMs);
-  // ATT_PICK (multiple choice). option 'A'..'D', or nullopt to Pass (not for the subject).
+  // ATT_PICK (multiple choice). option 'A'..'D'; nullopt is refused (rules.md: no Pass).
   std::string attPick(const std::string& playerId, std::optional<char> option,
                       std::int64_t nowMs);
-  // ATT_WRITE (open-ended). Empty after trimming = Pass (not for the subject).
+  // ATT_WRITE (open-ended). 1-80 characters after trimming (rules.md: no Pass).
   std::string attWrite(const std::string& playerId, const std::string& rawText,
                        std::int64_t nowMs);
   // ATT_RATE (the subject, judging): mark one guess now, shown live to everyone.

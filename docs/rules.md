@@ -32,8 +32,8 @@ this file disagree, the code is wrong (or this file gets updated first, on purpo
 
 1. **Lobby.** Players join with the room code. The host starts the match.
 2. **Mystery:** 3 rounds.
-3. **Would You Rather Extreme:** 8 prompts.
-4. **Around the Table:** two turns per player (skipped when the server runs with
+3. **Would You Rather Extreme:** 24 prompts.
+4. **Around the Table:** six turns per player (skipped when the server runs with
    `--no-around-the-table`, see Game 3).
 5. **Awards.** Bonus awards from all the games, revealed one at a time, +75 each (see
    Awards). They can change who wins.
@@ -165,10 +165,11 @@ Each round:
    the subject's name, e.g. "Alex: You have a completely free Saturday. What are you
    doing?" At the same time:
    - **Multiple choice (45 s):** the **subject** privately picks their real answer, and
-     **every other player** privately picks what they think the subject chose, or taps
-     **Pass** (no prediction, no penalty).
+     **every other player** privately picks what they think the subject chose.
    - **Open-ended (60 s):** the **subject** privately types their real answer, and **every
-     other player** types a guess at it (1–80 characters), or taps **Pass**.
+     other player** types a guess at it (1–80 characters).
+   There is no Pass: everyone answers. (Only the subject can skip, by skipping the question
+   before the round starts.) Anyone who doesn't answer in time simply scores nothing.
    Each player answers once and can't change it. Nobody sees anyone's answer, the
    subject's included, until the reveal.
 4. **Judging (open-ended only, 60 s).** The subject privately sees every guess,
@@ -179,11 +180,11 @@ Each round:
    stay hidden until the reveal. Guesses still unmarked when the time runs out (or the
    host taps Next) count as Not quite. Skipped if nobody guessed, or if the subject didn't
    answer.
-5. **Reveal.** Everyone sees the subject's answer, every player's prediction or guess (or
-   pass) with their name, who was right (or the subject's marks), and points. The subject
+5. **Reveal.** Everyone sees the subject's answer, every player's prediction or guess with
+   their name, who was right (or the subject's marks), and points. The subject
    can explain their answer out loud, especially if it surprised everyone.
 6. **Next subject.** The host taps Next. The game continues until every player has been the
-   subject twice.
+   subject six times.
 
 ### Around the Table scoring
 
@@ -192,20 +193,20 @@ Your design's 2-point / 3-point values, scaled to match the other games (×50):
 | Outcome | Points |
 |---|---|
 | You predicted the subject's answer | +100 |
-| Perfect round: at least 2 players predicted and **every** prediction was right | +150 more to each of them (+250 total) |
-| Wrong prediction, or Pass | 0 |
+| Perfect round: at least 2 players predicted and **every** prediction was right (players who didn't answer in time don't count) | +150 more to each of them (+250 total) |
+| Wrong prediction, or no answer in time | 0 |
 | You are the subject | 0 (so there's no reason to answer anything but honestly) |
 | The subject didn't answer in time | Nobody scores this round; the reveal says so |
 | Open-ended: your guess is marked ✅ Nailed it | +100 |
 | Open-ended: your guess is marked 👌 Close | +50 |
-| Open-ended: ❌ Not quite, unmarked, or Pass | 0 |
+| Open-ended: ❌ Not quite, unmarked, or no answer in time | 0 |
 
 The perfect-round bonus is for multiple choice only.
 
 ### Rounds and turns
 
-- **Two turns per player:** the game has 2 × the number of players in the room when the
-  match starts.
+- **Six turns per player:** the game has 6 × the number of players in the room when the
+  match starts. Questions repeat only once every question has been offered in the room.
 - If the subject disconnects while choosing, the question on screen is used when the 20 s
   run out.
 - A player who is **disconnected when the next subject is picked** is passed over for now

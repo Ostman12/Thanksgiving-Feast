@@ -79,7 +79,7 @@ TEST(start_enters_mystery_discuss_round_1) {
 
   MatchStartedEvent started = std::get<MatchStartedEvent>(roomWide[0].event);
   CHECK_EQ(started.mysteryRounds, 3);
-  CHECK_EQ(started.wyrRounds, 8);
+  CHECK_EQ(started.wyrRounds, kWyrRounds);
   PhaseEvent phase = std::get<PhaseEvent>(roomWide[2].event);
   CHECK_EQ(phase.phase, Phase::MysteryDiscuss);
   CHECK_EQ(phase.round, 1);
@@ -181,11 +181,11 @@ TEST(full_match_order) {
     expected.push_back({Phase::MysteryVote, Game::Mystery, r});
     expected.push_back({Phase::MysteryReveal, Game::Mystery, r});
   }
-  for (int r = 1; r <= 8; ++r) {  // Would You Rather: 8 prompts
+  for (int r = 1; r <= kWyrRounds; ++r) {  // Would You Rather
     expected.push_back({Phase::WyrChoose, Game::Wyr, r});
     expected.push_back({Phase::WyrReveal, Game::Wyr, r});
   }
-  for (int r = 1; r <= 8; ++r) {  // Around the Table: 2 turns x 4 players
+  for (int r = 1; r <= 4 * kAttTurnsPerPlayer; ++r) {  // Around the Table: 4 players
     expected.push_back({Phase::AttChoose, Game::Att, r});
     expected.push_back({Phase::AttPick, Game::Att, r});
     expected.push_back({Phase::AttReveal, Game::Att, r});
