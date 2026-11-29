@@ -91,7 +91,13 @@ const std::vector<WyrPrompt>& wyrPrompts() {
       {"Called racist because you cant tell the difference between asians", "Called racist because you can perfectly tell the difference between asians"},
       {"Switch genders and can only turn back by having current straight sex", "Everytime you get hard, you have to ask the person next to you for help"},
       {"Apologize for slavery everytime you buy something with cotton in it","Start every conversation with a woman with \"I am not a threat to you\""},
-
+      {"Sense of smell through your ass","Sense of smell through your toes"},
+      {"Live a successful and wealthy life alone", "Live a modest and frugal life with everyone you love"},
+      {"Your name be on every page of the Epstein files but you are completely innocent", "have been at every single Epstein party but no one knows"},
+      {"Get flattened by a steam roller", "or......"},
+      {"You didnt know anyone", "No one knows you"},
+      {"\"Showering without me\" son", "\"You cant take me anywhere\" daughter"},
+  
   };
   return prompts;
 }
@@ -182,7 +188,6 @@ const std::vector<const char*>& attOpenQuestions() {
       "What's one thing you always make time for, no matter how busy you are?",
       "What kind of place makes you feel most comfortable?",
       "What's something you always put off doing?",
-      "You get $500 that you have to spend in 24 hours. What do you buy?",
       "You can master one skill overnight. Which one?",
       "You can live in another country for a year. Where do you go?",
       "You can invite any three people, living or historical, to dinner. Who?",
@@ -197,6 +202,37 @@ const std::vector<const char*>& attOpenQuestions() {
       "What's an oddly specific thing that annoys you?",
       "If the group started a business together, what would you do in it?",
       "You could spend a whole day doing anything. What would you do?",
+      "If you were not pursuing your current career, what would you wanna be?",
+      "If you had one day left to live, how would you spend it?",
+      "What historical/fictional villain do you agree with?",
+      "What activity instantly calms you?",
+      "What is an instant pet peeve/red flag that would turn you off from a person?",
+      "If there was one person you could make amends to or fix from the past, who?",
+      "What is one thing you look forward to in the future?",
+      "If you were immortal, what age would you choose to live at forever?",
+      "What is one sense you could see yourself comfortably living without?",
+      "In a blind, deaf, or mute game, who would you be?",
+      "If miney was not an issue, what major would you pursue?",
+      "If you recieve the benefits of what you do in the next 24hrs everyday for the rest of your life, how are you spending your times",
+      "What five liquids would you dispense from each of your fingers?",
+      "You   go home and find a penguin in your living room, what do you do?",
+      "You get casted in a MrBeast 100 days video, what are you spending that time doing?",
+      "A 1 billion dollar bounty gets placed on you to be caught alive. Your face is broadcasted everywhere. What's the plan?",
+      "If we were all in a zombie apocalypse, who is dying first?",
+      "If you were in a zombie apocalypse, who would you want with you?",
+      "You are the captain of the black pearl and they declare ",
+      "If you had to spend the rest of your life as someone else, who would you choose?",
+      "If you had to spend the rest of your life as an animal, which animal would you choose?",
+      "If you had to listen to one music genre for the rest of your life, what would you choose?",
+      "If you could only play one game for the rest of your life, what game would you choose?",
+      "If you lost all your memories tomorrow, who would you trust to tell you who you are?",
+      "If everyone forgot who you are tomorrow, who would you go to first?",
+      "What are you still trying to prove to yourself?",
+      "What has been your earliest recollection of happiness?",
+      "Who is someone you regret meeting?",
+      "What's something you still haven't accepted?",
+      "Knuckle push ups on bottle caps orrrrrrrrrr steam roller",
+
   };
   return questions;
 }
