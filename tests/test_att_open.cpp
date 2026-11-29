@@ -52,8 +52,15 @@ TEST(open_marks) {
   CHECK(!isAttMark("") && !isAttMark("yes"));
 }
 
+// Content can grow (questions get added); just check it's usable.
 TEST(open_question_bank) {
-  CHECK_EQ(attOpenQuestions().size(), std::size_t(20));
+  const std::vector<const char*>& qs = attOpenQuestions();
+  CHECK(qs.size() >= std::size_t(10));
+  std::set<std::string> seen;
+  for (const char* q : qs) {
+    CHECK(std::string(q).size() > 0);
+    CHECK(seen.insert(q).second);  // no duplicates
+  }
 }
 
 // ================================================================ in a Room

@@ -37,7 +37,7 @@ constexpr std::size_t kMinPlayersToStartTestMode = 2;
 constexpr std::size_t kMinConnectedToPlay = 3;  // Fewer at a round start pauses.
 constexpr std::size_t kMinConnectedToPlayTestMode = 2;
 constexpr int kMysteryRounds = 3;
-constexpr int kWyrRounds = 3;
+constexpr int kWyrRounds = 8;
 
 constexpr std::int64_t kDiscussMs = 100'000;
 constexpr std::int64_t kVoteMs = 45'000;

@@ -243,8 +243,9 @@ std::string Room::startMatch(const std::string& playerId, std::int64_t nowMs) {
   givenAwards_.clear();
   awardIndex_ = 0;
   matchOver_.reset();
-  // rules.md Game 3: one round per player in the room when the match starts.
-  attTotalRounds_ = withAroundTheTable_ ? static_cast<int>(players_.size()) : 0;
+  // rules.md Game 3: two turns per player in the room when the match starts.
+  attTotalRounds_ =
+      withAroundTheTable_ ? static_cast<int>(players_.size()) * kAttTurnsPerPlayer : 0;
   emit(MatchStartedEvent{kMysteryRounds, kWyrRounds, attTotalRounds_});
   startRound(Game::Mystery, 1, nowMs);
   return "";

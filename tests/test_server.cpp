@@ -221,7 +221,8 @@ TEST(server_json_shapes) {
   json started = ofType(to(a, 2), "MATCH_STARTED").at(0)["payload"];
   CHECK_EQ(started["games"], json::array({"mystery", "wyr", "att"}));
   CHECK_EQ(started["rounds"]["mystery"], 3);
-  CHECK_EQ(started["rounds"]["att"], 4);  // one round per player
+  CHECK_EQ(started["rounds"]["wyr"], 8);
+  CHECK_EQ(started["rounds"]["att"], 8);  // two turns per player
   json phase = ofType(to(a, 2), "PHASE").at(0)["payload"];
   CHECK_EQ(phase["game"], "mystery");
   CHECK_EQ(phase["phase"], "mystery_discuss");
@@ -391,7 +392,7 @@ namespace {
 // Host presses Next until `type` arrives on connection `watch`. Returns that batch.
 Actions nextUntilMessage(Lobby& l, const std::string& type, ConnId watch) {
   Actions a;
-  for (int i = 0; i < 40; ++i) {
+  for (int i = 0; i < 120; ++i) {
     a = l.m.handleMessage(1, msg("NEXT"), T0);
     if (!ofType(to(a, watch), type).empty()) return a;
   }
@@ -416,7 +417,7 @@ TEST(server_att_over_json) {
   CHECK_EQ(subj.size(), std::size_t(1));
   if (subj.empty()) return;
   std::string subjectId = subj[0]["payload"]["subjectId"];
-  CHECK_EQ(subj[0]["payload"]["total"], 4);
+  CHECK_EQ(subj[0]["payload"]["total"], 8);
   ConnId subject = connOf(l, subjectId);
   ConnId other = subject == 1 ? 2 : 1;
 

@@ -127,6 +127,7 @@ function handle({ type, payload }) {
       }
       break;
     case 'MATCH_STARTED':
+      Feast.saveRounds(payload.rounds);
       state.matchOver = null;
       state.award = null;
       resetMystery();
@@ -288,7 +289,8 @@ function renderRoundBar(screen) {
   } else if (state.phase.game === 'att') {
     label = `Around the Table · ${state.phase.round}/${state.attSubject ? state.attSubject.total : '?'}`;
   } else {
-    label = `${state.phase.game === 'wyr' ? 'Would You Rather' : 'Mystery'} · ${state.phase.round}/3`;
+    const g = state.phase.game === 'wyr' ? 'wyr' : 'mystery';
+    label = `${g === 'wyr' ? 'Would You Rather' : 'Mystery'} · ${state.phase.round}/${Feast.roundsOf(g)}`;
   }
   $('round-label').textContent = label + pts;
 }
@@ -339,9 +341,9 @@ function nextLabel(screen) {
   const round = state.phase ? state.phase.round : 0;
   if (screen === 'mystery_reveal') {
     if (state.roundResult && state.roundResult.void) return 'Replay this round';
-    return round < 3 ? 'Next round' : 'Start Would You Rather';
+    return round < Feast.roundsOf('mystery') ? 'Next round' : 'Start Would You Rather';
   }
-  if (screen === 'wyr_reveal') return round < 3 ? 'Next prompt' : 'Next game →';
+  if (screen === 'wyr_reveal') return round < Feast.roundsOf('wyr') ? 'Next prompt' : 'Next game →';
   if (screen === 'att_reveal') {
     const total = state.attSubject ? state.attSubject.total : 0;
     return round < total ? 'Next person' : 'To the awards 🏆';

@@ -33,10 +33,16 @@ std::size_t pickUnused(std::size_t size, std::set<std::size_t>& used, std::mt199
 
 // ---------------------------------------------------------------- setup
 
-// Someone who hasn't been the subject yet is connected right now.
+namespace {
+int turnsTaken(const std::vector<std::string>& pastSubjects, const std::string& id) {
+  return static_cast<int>(std::count(pastSubjects.begin(), pastSubjects.end(), id));
+}
+}  // namespace
+
+// Someone with a turn left is connected right now.
 bool Room::nextSubjectAvailable() const {
   for (const Player& p : players_) {
-    if (p.connected && !contains(pastSubjects_, p.id)) return true;
+    if (p.connected && turnsTaken(pastSubjects_, p.id) < kAttTurnsPerPlayer) return true;
   }
   return false;
 }
@@ -49,15 +55,25 @@ std::size_t Room::pickAttOpenQuestion() {
   return pickUnused(attOpenQuestions().size(), usedAttOpen_, rng_);
 }
 
-// Steps 1-2: a random connected player who hasn't been the subject, and their
-// first pair of questions, shown to them only. Returns false if nobody can be
+// Steps 1-2: the subject, and their first pair of questions, shown to them
+// only. rules.md: a random connected player among those with the fewest turns
+// (so everyone's first turn comes before anyone's second), and not the
+// previous subject unless nobody else is left. Returns false if nobody can be
 // the subject.
 bool Room::setupAttRound() {
+  int fewest = kAttTurnsPerPlayer;
+  for (const Player& p : players_) {
+    if (p.connected) fewest = std::min(fewest, turnsTaken(pastSubjects_, p.id));
+  }
+  if (fewest >= kAttTurnsPerPlayer) return false;
   std::vector<std::string> candidates;
   for (const Player& p : players_) {
-    if (p.connected && !contains(pastSubjects_, p.id)) candidates.push_back(p.id);
+    if (p.connected && turnsTaken(pastSubjects_, p.id) == fewest) candidates.push_back(p.id);
   }
-  if (candidates.empty()) return false;
+  if (candidates.size() > 1 && !pastSubjects_.empty()) {
+    const std::string& previous = pastSubjects_.back();
+    candidates.erase(std::remove(candidates.begin(), candidates.end(), previous), candidates.end());
+  }
 
   att_ = AttRoundState{};
   att_.subjectId =

@@ -46,7 +46,7 @@ don't, or `mystery_vote` ends while they are still away, the round is void
 void reveal replays the **same** `round` number with new words and a new impostor.
 
 Game `att` is Around the Table (rules.md, Game 3). Its `PHASE.round` is the round number,
-one round per player. In `awards`, `PHASE.game` is `null` and `PHASE.round` is the award
+two turns per player. In `awards`, `PHASE.game` is `null` and `PHASE.round` is the award
 being shown (1-based); `END_MATCH` skips `awards` and goes straight to `match_over`. When the server runs with `--no-around-the-table`, the `att` phases
 never happen and `awards` (or `match_over` if there are none) follows the last
 `wyr_reveal`.
@@ -93,7 +93,7 @@ never sent to anyone but the subject, and there is no host-only or private view 
 | `JOINED`        | `playerId`, `token`, `code` | **The joining player only.** Reply to `CREATE_ROOM`, `JOIN_ROOM`, `REJOIN`. Client stores `code` and `token` in `localStorage`. |
 | `ROOM_STATE`    | `code`, `hostId`, `phase`, `testMode`, `players`: [`{id, name, score, connected, avatar: {emoji, color, accessory}}`] | Everyone in the room, on any change to players, host, phase, or scores. |
 | `ERROR`         | `reason` (human-readable string) | The sender only. |
-| `MATCH_STARTED` | `games`: `["mystery", "wyr", "att"]`, `rounds`: `{mystery: 3, wyr: 3, att: N}` where N is the number of players when the match starts (without `"att"` / `att` under `--no-around-the-table`) | Everyone. |
+| `MATCH_STARTED` | `games`: `["mystery", "wyr", "att"]`, `rounds`: `{mystery: 3, wyr: 8, att: N}` where N is 2 × the number of players when the match starts (clients show "round x of y" from these) (without `"att"` / `att` under `--no-around-the-table`) | Everyone. |
 | `PHASE`         | `game`, `phase`, `round` (1-based), `deadline` (ms timestamp, or `null`) | Everyone. |
 | `YOUR_WORD`     | `word`, `isImpostor` | **That player only.** At round start, and again on `REJOIN` during a running round. |
 | `SUBMITTED`     | `playerIds`: ids who have acted in the current phase | Everyone, after each accepted vote/guess/choice/pick. Ids only, never content. |

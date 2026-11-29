@@ -73,6 +73,7 @@ function handle({ type, payload }) {
       if (payload.phase === 'lobby') state.matchOver = null;
       break;
     case 'MATCH_STARTED':
+      Feast.saveRounds(payload.rounds);
       state.matchOver = null;
       state.award = null;
       break;
@@ -163,7 +164,7 @@ function render() {
       label = `Around the Table · Round ${state.phase.round} of ${state.attSubject ? state.attSubject.total : '?'}`;
     } else {
       const game = state.phase.game === 'wyr' ? 'Would You Rather Extreme' : 'Mystery';
-      label = `${game} · Round ${state.phase.round} of 3`;
+      label = `${game} · Round ${state.phase.round} of ${Feast.roundsOf(state.phase.game === 'wyr' ? 'wyr' : 'mystery')}`;
     }
     $('round-label').textContent = `${label} · Room ${state.room.code}`;
   }

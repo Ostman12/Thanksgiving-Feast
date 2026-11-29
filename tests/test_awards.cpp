@@ -116,7 +116,7 @@ struct AwardsGame : Setup {
       room.submitChoice(id(3), "B", T0);  // lone wolf every time
       room.next(room.hostId(), T0);
     }
-    for (int i = 0; i < 20 && room.phase() != Phase::Awards; ++i) {
+    for (int i = 0; i < 100 && room.phase() != Phase::Awards; ++i) {
       if (room.phase() == Phase::AttReveal) {
         for (const Player& p : room.players()) beforeAwards[p.id] = p.score;
       }

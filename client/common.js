@@ -144,6 +144,19 @@ const Feast = (() => {
     toastTimer = setTimeout(() => { node.hidden = true; }, 3500);
   }
 
+  // Rounds per game, from MATCH_STARTED (protocol.md). Saved so a page that
+  // reconnects mid-match still shows "round x of y"; defaults match rules.md.
+  const ROUNDS_KEY = 'feast.rounds';
+  function saveRounds(rounds) {
+    localStorage.setItem(ROUNDS_KEY, JSON.stringify(rounds || {}));
+  }
+  function roundsOf(game) {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(ROUNDS_KEY)) || {}; } catch (e) { saved = {}; }
+    const defaults = { mystery: 3, wyr: 8 };
+    return saved[game] || defaults[game] || '?';
+  }
+
   function signed(n) {
     return n > 0 ? `+${n}` : String(n);
   }
@@ -258,6 +271,6 @@ const Feast = (() => {
 
   return {
     connect, requestWakeLock, el, fill, showScreen, secondsLeft, toast, signed, avatar, who,
-    ceremony, AVATAR_EMOJI, AVATAR_COLOR, AVATAR_ACCESSORY,
+    ceremony, saveRounds, roundsOf, AVATAR_EMOJI, AVATAR_COLOR, AVATAR_ACCESSORY,
   };
 })();

@@ -126,7 +126,7 @@ TEST(att_starts_after_wyr_with_a_subject_and_private_preview) {
 
   std::vector<AttSubjectEvent> subj = eventsOf<AttSubjectEvent>(roomWide(g.events));
   CHECK_EQ(subj.size(), std::size_t(1));
-  if (!subj.empty()) CHECK_EQ(subj[0].total, 4);
+  if (!subj.empty()) CHECK_EQ(subj[0].total, 8);  // 2 turns x 4 players
 
   int previews = 0;
   for (const Outgoing& o : g.events) {
@@ -274,19 +274,27 @@ TEST(att_subject_away_no_answer_nobody_scores) {
   for (const std::string& id : g.others()) CHECK_EQ(g.scores()[id], before[id]);
 }
 
-TEST(att_everyone_is_subject_once) {
+// rules.md: two turns each, everyone's first before anyone's second, and
+// never the same subject twice in a row.
+TEST(att_everyone_is_subject_twice) {
   AttGame g(4);
-  std::set<std::string> subjects = {g.subject};
-  for (int round = 2; round <= 4; ++round) {
+  std::vector<std::string> order = {g.subject};
+  for (int round = 2; round <= 8; ++round) {
     g.room.next(g.room.hostId(), T0);  // choose -> pick
     g.room.next(g.room.hostId(), T0);  // pick -> reveal
     g.room.next(g.room.hostId(), T0);  // reveal -> next subject
     CHECK_EQ(g.room.phase(), Phase::AttChoose);
     CHECK_EQ(g.room.round(), round);
     g.read(g.room.takeOutbox());
-    subjects.insert(g.subject);
+    order.push_back(g.subject);
   }
-  CHECK_EQ(subjects.size(), std::size_t(4));
+  std::map<std::string, int> turns;
+  for (const std::string& id : order) ++turns[id];
+  CHECK_EQ(turns.size(), std::size_t(4));
+  for (const auto& [id, n] : turns) CHECK_EQ(n, 2);
+  std::set<std::string> firstHalf(order.begin(), order.begin() + 4);
+  CHECK_EQ(firstHalf.size(), std::size_t(4));  // first turns all come first
+  for (std::size_t i = 1; i < order.size(); ++i) CHECK(order[i] != order[i - 1]);
   g.room.next(g.room.hostId(), T0);
   g.room.next(g.room.hostId(), T0);
   g.room.next(g.room.hostId(), T0);  // after the last reveal: awards or leaderboard
@@ -316,11 +324,17 @@ TEST(att_still_away_at_the_end_is_skipped) {
   AttGame g(5);
   std::string away = g.others()[0];
   g.room.disconnect(away, T0 + 1);
-  for (int round = 2; round <= 4; ++round) {
-    for (int i = 0; i < 3; ++i) g.room.next(g.room.hostId(), T0 + 30'000);
+  // Everyone connected takes both turns; the away player's are skipped.
+  int rounds = 1;
+  for (int i = 0; i < 60 && g.room.game() == Game::Att; ++i) {
+    g.room.next(g.room.hostId(), T0 + 30'000);
+    if (g.room.phase() == Phase::AttChoose) {
+      g.read(g.room.takeOutbox());
+      CHECK(g.subject != away);
+      ++rounds;
+    }
   }
-  // Round 4 revealed; only the away player hasn't had a turn.
-  for (int i = 0; i < 3; ++i) g.room.next(g.room.hostId(), T0 + 30'000);
+  CHECK_EQ(rounds, 8);  // 4 connected players x 2, out of 10
   CHECK(g.room.phase() == Phase::Awards || g.room.phase() == Phase::MatchOver);
 }
 

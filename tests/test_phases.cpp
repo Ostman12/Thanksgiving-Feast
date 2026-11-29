@@ -79,7 +79,7 @@ TEST(start_enters_mystery_discuss_round_1) {
 
   MatchStartedEvent started = std::get<MatchStartedEvent>(roomWide[0].event);
   CHECK_EQ(started.mysteryRounds, 3);
-  CHECK_EQ(started.wyrRounds, 3);
+  CHECK_EQ(started.wyrRounds, 8);
   PhaseEvent phase = std::get<PhaseEvent>(roomWide[2].event);
   CHECK_EQ(phase.phase, Phase::MysteryDiscuss);
   CHECK_EQ(phase.round, 1);
@@ -175,25 +175,25 @@ TEST(full_match_order) {
   // Nobody votes, so the impostor escapes each round and the vote goes
   // straight to the reveal (the guess phase only follows a catch).
   struct Step { Phase phase; Game game; int round; };
-  const std::vector<Step> expected = {
-      {Phase::MysteryDiscuss, Game::Mystery, 1}, {Phase::MysteryVote, Game::Mystery, 1},
-      {Phase::MysteryReveal, Game::Mystery, 1},
-      {Phase::MysteryDiscuss, Game::Mystery, 2}, {Phase::MysteryVote, Game::Mystery, 2},
-      {Phase::MysteryReveal, Game::Mystery, 2},
-      {Phase::MysteryDiscuss, Game::Mystery, 3}, {Phase::MysteryVote, Game::Mystery, 3},
-      {Phase::MysteryReveal, Game::Mystery, 3},
-      {Phase::WyrChoose, Game::Wyr, 1},          {Phase::WyrReveal, Game::Wyr, 1},
-      {Phase::WyrChoose, Game::Wyr, 2},          {Phase::WyrReveal, Game::Wyr, 2},
-      {Phase::WyrChoose, Game::Wyr, 3},          {Phase::WyrReveal, Game::Wyr, 3},
-      // Around the Table: one round per player (4), each choose -> pick -> reveal.
-      {Phase::AttChoose, Game::Att, 1}, {Phase::AttPick, Game::Att, 1}, {Phase::AttReveal, Game::Att, 1},
-      {Phase::AttChoose, Game::Att, 2}, {Phase::AttPick, Game::Att, 2}, {Phase::AttReveal, Game::Att, 2},
-      {Phase::AttChoose, Game::Att, 3}, {Phase::AttPick, Game::Att, 3}, {Phase::AttReveal, Game::Att, 3},
-      {Phase::AttChoose, Game::Att, 4}, {Phase::AttPick, Game::Att, 4}, {Phase::AttReveal, Game::Att, 4},
-      // Awards: every impostor escaped, so only Master of Disguise has winners.
-      {Phase::Awards, Game::None, 1},
-      {Phase::MatchOver, Game::None, 0},         {Phase::Lobby, Game::None, 0},
-  };
+  std::vector<Step> expected;
+  for (int r = 1; r <= 3; ++r) {  // Mystery: 3 rounds
+    expected.push_back({Phase::MysteryDiscuss, Game::Mystery, r});
+    expected.push_back({Phase::MysteryVote, Game::Mystery, r});
+    expected.push_back({Phase::MysteryReveal, Game::Mystery, r});
+  }
+  for (int r = 1; r <= 8; ++r) {  // Would You Rather: 8 prompts
+    expected.push_back({Phase::WyrChoose, Game::Wyr, r});
+    expected.push_back({Phase::WyrReveal, Game::Wyr, r});
+  }
+  for (int r = 1; r <= 8; ++r) {  // Around the Table: 2 turns x 4 players
+    expected.push_back({Phase::AttChoose, Game::Att, r});
+    expected.push_back({Phase::AttPick, Game::Att, r});
+    expected.push_back({Phase::AttReveal, Game::Att, r});
+  }
+  // Awards: every impostor escaped, so only Master of Disguise has winners.
+  expected.push_back({Phase::Awards, Game::None, 1});
+  expected.push_back({Phase::MatchOver, Game::None, 0});
+  expected.push_back({Phase::Lobby, Game::None, 0});
   for (std::size_t i = 0; i < expected.size(); ++i) {
     CHECK_EQ(s.room.phase(), expected[i].phase);
     CHECK_EQ(s.room.game(), expected[i].game);

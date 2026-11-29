@@ -32,8 +32,8 @@ this file disagree, the code is wrong (or this file gets updated first, on purpo
 
 1. **Lobby.** Players join with the room code. The host starts the match.
 2. **Mystery:** 3 rounds.
-3. **Would You Rather Extreme:** 3 prompts.
-4. **Around the Table:** one round per player (skipped when the server runs with
+3. **Would You Rather Extreme:** 8 prompts.
+4. **Around the Table:** two turns per player (skipped when the server runs with
    `--no-around-the-table`, see Game 3).
 5. **Awards.** Bonus awards from all the games, revealed one at a time, +75 each (see
    Awards). They can change who wins.
@@ -151,8 +151,10 @@ reveal.
 
 Each round:
 
-1. **Subject.** The server picks a random connected player who hasn't been the subject yet
-   this match. Everyone sees who it is.
+1. **Subject.** The server picks a random connected player from those with the fewest
+   turns so far this match, so everyone has their first turn before anyone gets a second.
+   Nobody is the subject twice in a row unless they're the only one left. Everyone sees who
+   it is.
 2. **Question choice (20 s), subject only.** The subject privately sees **two** questions
    from `docs/around-the-table-questions.md`: a **multiple-choice** one (four options, A to
    D) and an **open-ended** one ("The Group Knows You"). They tap the one they want to
@@ -178,7 +180,7 @@ Each round:
    pass) with their name, who was right (or the subject's marks), and points. The subject
    can explain their answer out loud, especially if it surprised everyone.
 6. **Next subject.** The host taps Next. The game continues until every player has been the
-   subject once.
+   subject twice.
 
 ### Around the Table scoring
 
@@ -199,12 +201,13 @@ The perfect-round bonus is for multiple choice only.
 
 ### Rounds and turns
 
-- **One round per player** in the room when the match starts, so everyone gets a turn.
+- **Two turns per player:** the game has 2 × the number of players in the room when the
+  match starts.
 - If the subject disconnects while choosing, the question on screen is used when the 20 s
   run out.
 - A player who is **disconnected when the next subject is picked** is passed over for now
-  and picked in a later round if they're back. Players still away after everyone else has
-  had a turn are skipped, and the game ends.
+  and picked in a later round if they're back. Turns still owed to players who are away
+  once nobody connected has a turn left are skipped, and the game ends.
 - The answer phase ends early only once **every connected player has answered or passed
   and the subject has answered**. It never ends early without the subject's answer; only the
   deadline or the host's Next does that.
