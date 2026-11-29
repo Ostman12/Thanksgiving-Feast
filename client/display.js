@@ -21,6 +21,8 @@ const state = {
   attSubject: null,   // ATT_SUBJECT: whose turn (never the private preview)
   attQuestion: null,
   attResult: null,
+  attJudging: null,   // ATT_JUDGING: guesses (no names) and marks so far
+  shownMarks: {},     // marks already drawn, so only a new one pops in
   award: null,
   matchOver: null,
 };
@@ -98,6 +100,8 @@ function handle({ type, payload }) {
       state.attSubject = payload;
       state.attQuestion = null;
       state.attResult = null;
+      state.attJudging = null;
+      state.shownMarks = {};
       state.submitted = [];
       break;
     case 'ATT_QUESTION':
@@ -106,6 +110,9 @@ function handle({ type, payload }) {
       break;
     case 'ATT_RESULT':
       state.attResult = payload;
+      break;
+    case 'ATT_JUDGING':
+      state.attJudging = payload;
       break;
     case 'AWARD':
       state.award = payload;
@@ -253,11 +260,7 @@ function renderGame() {
     case 'att_pick':
       return renderAttPick();
     case 'att_judge':
-      return fill('game-body',
-        el('p', { class: 'center' }, Feast.avatar(state.attSubject && playerOf(state.attSubject.subjectId)
-            ? playerOf(state.attSubject.subjectId).avatar : null, 'xl')),
-        el('p', { class: 'huge-text center' }, `⚖️ ${subjectName()} is judging the guesses…`),
-        el('p', { class: 'big center' }, 'Who got closest?'));
+      return renderAttJudging();
     case 'att_reveal':
       return renderAttReveal();
     case 'awards':
@@ -380,6 +383,25 @@ function renderAttReveal() {
         el('span', { class: 'tag' }, l), q.options[i],
         el('small', {}, who(l).join(', '))))) : null,
     pointsList(r.points));
+}
+
+// Live judging: the guesses without names, each mark popping in as the
+// subject taps it. Only a mark that changed since the last draw animates.
+function renderAttJudging() {
+  const live = state.attJudging;
+  const label = { nailed: '✅ Nailed it', close: '👌 Close', nope: '❌ Not quite' };
+  const cards = live ? live.guesses.map((g) => {
+    const isNew = g.mark && state.shownMarks[g.id] !== g.mark;
+    return el('div', { class: `judge-live ${g.mark || 'waiting'}` },
+      el('p', { class: 'judge-live-text' }, `“${g.text}”`),
+      el('p', { class: `judge-live-mark ${isNew ? 'pop' : ''}` }, g.mark ? label[g.mark] : '🤔 …'));
+  }) : [];
+  if (live) for (const g of live.guesses) state.shownMarks[g.id] = g.mark;
+  const rated = live ? live.guesses.filter((g) => g.mark).length : 0;
+  fill('game-body',
+    el('p', { class: 'huge-text center' }, `⚖️ ${subjectName()} is judging the guesses`),
+    el('p', { class: 'big center muted' }, live ? `${rated} of ${live.guesses.length} rated · names at the reveal` : 'Who got closest?'),
+    el('div', { class: 'judge-live-grid' }, cards));
 }
 
 // ------------------------------------------------------------------ awards

@@ -179,6 +179,13 @@ function handle({ type, payload }) {
       state.attJudge = payload;
       state.attMarks = {};
       break;
+    case 'ATT_JUDGING':
+      // The live view. As the subject, take back marks already sent (after a
+      // reconnect); the server's copy is the truth.
+      if (iAmSubject()) {
+        for (const g of payload.guesses) if (g.mark) state.attMarks[g.id] = g.mark;
+      }
+      break;
     case 'ATT_RESULT':
       state.attResult = payload;
       break;
@@ -706,7 +713,11 @@ function renderAttJudge() {
           class: `btn mark ${state.attMarks[g.id] === mark ? 'selected' : ''}`,
           'data-mark': `${g.id}:${mark}`,
           disabled: busy,
-          onclick: () => { state.attMarks[g.id] = mark; render(); },
+          onclick: () => {
+            state.attMarks[g.id] = mark;
+            socket.send('ATT_RATE', { id: g.id, mark });  // shows on the big screen right away
+            render();
+          },
         }, label))))),
     el('button', { class: 'btn primary', id: 'judge-done', disabled: busy, onclick: done },
       busy ? 'Sending…' : 'Done'));
